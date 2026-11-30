@@ -1,5 +1,5 @@
 // src/pages/superadmin/Calling.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, Clock,
   Headphones, Play, Filter, Search, X, Building2, User as UserIcon,
@@ -45,6 +45,32 @@ export default function Calling() {
   const [selected, setSelected] = useState(null);
   const [showTelephony, setShowTelephony] = useState(false);
   const [playingRecording, setPlayingRecording] = useState(null);
+
+    /* ========== LOCK BACKGROUND SCROLL WHILE ANY OVERLAY IS OPEN ========== */
+  const overlayOpen = Boolean(selected || showTelephony || playingRecording);
+
+  useEffect(() => {
+    if (!overlayOpen) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+
+    /* Compensate for the disappearing scrollbar so the layout doesn't jump */
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [overlayOpen]);
 
   /* ========== HELPERS ========== */
   const projectName = (id) => PROJECTS.find((p) => p.id === id)?.name || id;
@@ -1016,7 +1042,7 @@ function CallDetailsDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div
@@ -1178,7 +1204,7 @@ function TelephonyDrawer({ onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-purple to-brand-magenta text-white">

@@ -84,6 +84,39 @@ export default function Leads() {
   const [callLog, setCallLog] = useState([]);
   const [toast, setToast] = useState(null);
 
+    /* ========== LOCK BACKGROUND SCROLL WHILE ANY OVERLAY IS OPEN ========== */
+  const overlayOpen = Boolean(
+    selected ||
+    confirmDelete ||
+    showBulkAssign ||
+    showImportModal ||
+    callingLead ||
+    followUpLead
+  );
+
+  useEffect(() => {
+    if (!overlayOpen) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+
+    /* Compensate for the disappearing scrollbar so the layout doesn't jump */
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [overlayOpen]);
+
   /* ========== AGENTS (for assignment) ========== */
   const agents = useMemo(
     () =>
@@ -1168,7 +1201,7 @@ function LeadDrawer({ lead, isSuperAdmin, websiteName, agents, onAssign, onCall,
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <h3 className="font-display text-lg font-semibold text-brand-ink">Lead Details</h3>
           <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac">

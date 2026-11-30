@@ -1,5 +1,5 @@
 // src/pages/superadmin/Communication.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MessageSquare, Mail, Send, CheckCircle2, XCircle, Clock, X, Search,
   Filter, Building2, ChevronDown, MoreVertical, Eye, Pencil, Trash2,
@@ -83,6 +83,39 @@ export default function Communication() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmDeleteTemplate, setConfirmDeleteTemplate] = useState(null);
   const [toast, setToast] = useState(null);
+
+    /* ========== LOCK BACKGROUND SCROLL WHILE ANY OVERLAY IS OPEN ========== */
+  const overlayOpen = Boolean(
+    viewingMessage ||
+    showTemplateModal ||
+    showSendModal ||
+    showSenderModal ||
+    confirmDelete ||
+    confirmDeleteTemplate
+  );
+
+  useEffect(() => {
+    if (!overlayOpen) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+
+    /* Compensate for the disappearing scrollbar so the layout doesn't jump */
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [overlayOpen]);
 
   /* ========== HELPERS ========== */
   const projectName = (id) =>
@@ -1468,7 +1501,7 @@ function GatewaysTab() {
 function MessageDetailsDrawer({ message: m, projectName, statusIcon, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div
@@ -1602,7 +1635,7 @@ function TemplateModal({ mode = 'create', initial = {}, onClose, onSubmit }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-4">
       <div className="my-8 w-full max-w-xl rounded-2xl bg-white p-6 shadow-panel">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1809,7 +1842,7 @@ function SendMessageModal({ prefill, templates, onClose, onSend }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-4">
       <div className="my-8 w-full max-w-xl rounded-2xl bg-white p-6 shadow-panel">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -2032,7 +2065,7 @@ function AddSenderModal({ onClose, onSubmit }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-4">
       <div className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-panel">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">

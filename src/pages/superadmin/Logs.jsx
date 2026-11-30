@@ -1,5 +1,5 @@
 // src/pages/superadmin/Logs.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FileText, Search, X, Eye, Download, ChevronDown,
   Activity, UserCog, Users, Server, Phone, AlertTriangle, Shield,
@@ -96,6 +96,32 @@ export default function Logs() {
   const [viewingLog, setViewingLog] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [toast, setToast] = useState(null);
+
+    /* ========== LOCK BACKGROUND SCROLL WHILE DRAWER IS OPEN ========== */
+  const overlayOpen = Boolean(viewingLog);
+
+  useEffect(() => {
+    if (!overlayOpen) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+
+    /* Compensate for the disappearing scrollbar so the layout doesn't jump */
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [overlayOpen]);
 
   /* ========== HELPERS ========== */
   const showToast = (msg, type = 'success') => {
@@ -535,7 +561,7 @@ function LogDetailsDrawer({ log, projectName, onClose, onCopy }) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-purple to-brand-magenta text-white">

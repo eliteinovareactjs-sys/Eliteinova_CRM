@@ -1,5 +1,5 @@
 // src/pages/superadmin/Projects.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus, ArrowRight, Globe, Search, Filter, X, MoreVertical,
@@ -54,6 +54,34 @@ export default function Projects() {
   const [viewingProject, setViewingProject] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [toast, setToast] = useState(null);
+
+    /* ========== LOCK BACKGROUND SCROLL WHILE ANY OVERLAY IS OPEN ========== */
+  const overlayOpen = Boolean(
+    showAddModal || editingProject || viewingProject || confirmDelete
+  );
+
+  useEffect(() => {
+    if (!overlayOpen) return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPaddingRight = body.style.paddingRight;
+
+    /* Compensate for the disappearing scrollbar so the layout doesn't jump */
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [overlayOpen]);
 
   /* ========== TOAST HELPER ========== */
   const showToast = (message, type = 'success') => {
@@ -808,7 +836,7 @@ function ProjectDetailsDrawer({ project, onClose, onEdit, onToggleBlock, onOpen 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
