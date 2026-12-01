@@ -74,6 +74,22 @@ const saveState = (key, value) => {
 const initials = (name) =>
   (name || '?').split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
+}
+
 const formatDate = (val) => {
   if (!val) return '—';
   const d = new Date(val);
@@ -888,6 +904,7 @@ function AgentRow({ agent, websiteLeads, onView, onEdit, onDelete }) {
    AGENT DETAIL DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function AgentDetailDrawer({ agent, groups, websiteLeads, activityLog, assignments, onClose, onEdit, onDelete, onSetStatus, onViewLeads }) {
+  useLockBodyScroll();
   const style = STATUS_STYLES[agent.status] || STATUS_STYLES.Offline;
 
   const metrics = useMemo(() => {
@@ -950,8 +967,8 @@ function AgentDetailDrawer({ agent, groups, websiteLeads, activityLog, assignmen
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-panel animate-slide-in-right">
+    <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white">
@@ -2548,6 +2565,7 @@ function AgentModal({ mode = 'add', initial = {}, onClose, onSubmit }) {
    SHARED SUBCOMPONENTS
    ═══════════════════════════════════════════════════════════════ */
 function ModalShell({ title, subtitle, children, onClose }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-panel">
@@ -2645,6 +2663,7 @@ function EmptyState({ onAdd, hasFilters, onClear }) {
 }
 
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
