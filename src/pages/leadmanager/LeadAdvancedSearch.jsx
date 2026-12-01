@@ -902,9 +902,7 @@ function SaveViewModal({ onClose, onSave, existingNames }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   LEAD PREVIEW DRAWER
-   ═══════════════════════════════════════════════════════════════ */
+/* LEAD PREVIEW DRAWER */
 function LeadPreviewDrawer({ lead: l, onClose }) {
   useLockBodyScroll();
   useEffect(() => {
