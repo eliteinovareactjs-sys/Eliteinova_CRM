@@ -960,6 +960,29 @@ export default function Tasks() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    ATTENTION CARD (clickable)
    ================================================================ */
@@ -1645,6 +1668,7 @@ function DayTasksPanel({ dateKey, tasks, onClear, onView, onStart, onComplete, o
    TASK DRAWER — rich lead context + activity + actions
    ================================================================ */
 function TaskDrawer({ task, onClose, onStart, onComplete, onReopen, onNote, onSnooze, onReschedule, onEdit, onDelete }) {
+  useLockBodyScroll();
   const t = task;
   const meta = TYPE_META[t.type] || TYPE_META.other;
   const Icon = meta.icon;
@@ -1895,6 +1919,7 @@ function QuickAction({ icon: Icon, label }) {
    COMPLETE MODAL — captures outcome + optional next follow-up
    ================================================================ */
 function CompleteModal({ task, onClose, onSave }) {
+  useLockBodyScroll();
   const [outcome, setOutcome] = useState('Customer contacted');
   const [note, setNote] = useState('');
   const [scheduleNext, setScheduleNext] = useState(false);
@@ -2001,6 +2026,7 @@ function CompleteModal({ task, onClose, onSave }) {
    SNOOZE MODAL
    ================================================================ */
 function SnoozeModal({ task, onClose, onSave }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
@@ -2040,6 +2066,7 @@ function SnoozeModal({ task, onClose, onSave }) {
    TASK FORM MODAL
    ================================================================ */
 function TaskFormModal({ title, initial, defaultDate, onClose, onSave }) {
+  useLockBodyScroll();
   const today = new Date().toISOString().slice(0, 10);
 
   const [form, setForm] = useState({
@@ -2200,6 +2227,7 @@ function TaskFormModal({ title, initial, defaultDate, onClose, onSave }) {
    NOTE MODAL
    ================================================================ */
 function NoteModal({ task, onClose, onSave }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
@@ -2260,6 +2288,7 @@ function NoteModal({ task, onClose, onSave }) {
    RESCHEDULE MODAL
    ================================================================ */
 function RescheduleModal({ task, onClose, onSave }) {
+  useLockBodyScroll();
   const [dueDate, setDueDate] = useState(task.dueDate);
   const [dueTime, setDueTime] = useState(task.dueTime);
 
@@ -2327,6 +2356,7 @@ function RescheduleModal({ task, onClose, onSave }) {
    CONFIRM DIALOG
    ================================================================ */
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">

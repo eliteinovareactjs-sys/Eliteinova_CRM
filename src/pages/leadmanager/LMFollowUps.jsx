@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, ChevronLeft, ChevronRight, X, Calendar, CalendarDays, Clock,
   Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, Users,
-  Zap, Eye, Pencil, Trash2, Grid3x3, List, UserCheck, UserPlus, Briefcase,
+  Zap, Eye, Pencil, Grid3x3, List, UserCheck, UserPlus, Briefcase,
   Activity, MessageSquare, User, MapPin, Sparkles, Target, Copy, Ban,
   ArrowRightCircle, Flag, Bell, BellRing, RotateCcw, CalendarClock,
   Timer, AlarmClock, CalendarCheck, CalendarX, Megaphone, Globe, Layers,
@@ -92,7 +92,7 @@ const TONES = {
 };
 
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.7fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,1fr)_140px_215px]';
+  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_104px_150px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -234,7 +234,7 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
   const [bulkAgent, setBulkAgent] = useState('');
   const [editingFollowup, setEditingFollowup] = useState(null);
   const [viewingId, setViewingId] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null);
+
   const [viewMode, setViewMode] = useState('list');
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -393,12 +393,6 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
     showToast('Follow-up updated successfully');
   };
 
-  const handleDeleteFollowup = (id) => {
-    setFollowups((prev) => prev.filter((f) => f.id !== id));
-    setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
-    setConfirmDelete(null);
-    showToast('Follow-up deleted', 'error');
-  };
 
   const clearFilters = () => {
     setSearch(''); setStatusFilter('all'); setPriorityFilter('all');
@@ -621,7 +615,6 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
                   onView={() => setViewingId(f.id)}
                   onEdit={() => setEditingFollowup(f)}
                   onComplete={() => handleComplete(f)}
-                  onDelete={() => setConfirmDelete(f)}
                 />
               ))}
             </div>
@@ -652,10 +645,9 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
                   onView={() => setViewingId(f.id)}
                   onEdit={() => setEditingFollowup(f)}
                   onComplete={() => handleComplete(f)}
-                  onDelete={() => setConfirmDelete(f)}
                 />
               ))}
-            </div>
+              </div>
           )}
 
           {/* Pagination */}
@@ -740,16 +732,6 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
           />
         )}
 
-        {confirmDelete && (
-          <ConfirmDialog
-            title={`Delete follow-up for "${confirmDelete.leadName}"?`}
-            message="This will permanently delete this follow-up. This action cannot be undone."
-            confirmLabel="Delete Follow-up"
-            onCancel={() => setConfirmDelete(null)}
-            onConfirm={() => handleDeleteFollowup(confirmDelete.id)}
-          />
-        )}
-
         {toast && <Toast message={toast.msg} type={toast.type} />}
       </div>
     </div>
@@ -759,7 +741,7 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
 /* ═══════════════════════════════════════════════════════════════
    FOLLOW-UP CARD (GRID)
    ═══════════════════════════════════════════════════════════════ */
-function FollowupCard({ followup: f, onView, onEdit, onComplete, onDelete }) {
+function FollowupCard({ followup: f, onView, onEdit, onComplete }) {
   const status = computeStatus(f);
   const meta = FOLLOWUP_STATUSES[status] || FOLLOWUP_STATUSES.pending;
   const prio = priorityMeta(f.priority);
@@ -834,13 +816,10 @@ function FollowupCard({ followup: f, onView, onEdit, onComplete, onDelete }) {
             <Pencil size={12} className="shrink-0" /> <span className="truncate">Edit</span>
           </button>
           {status !== 'completed' && status !== 'cancelled' && (
-            <button type="button" onClick={onComplete} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-600 transition-all hover:bg-emerald-100" title="Mark completed">
-              <CheckCircle2 size={12} className="shrink-0" /> <span className="truncate">Complete</span>
+            <button type="button" onClick={onComplete} className="col-span-2 flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-600 transition-all hover:bg-emerald-100" title="Mark completed">
+              <CheckCircle2 size={12} className="shrink-0" /> <span className="truncate">Mark Completed</span>
             </button>
           )}
-          <button type="button" onClick={onDelete} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-xs font-semibold text-rose-500 transition-all hover:bg-rose-100" title="Delete follow-up">
-            <Trash2 size={12} className="shrink-0" /> <span className="truncate">Delete</span>
-          </button>
         </div>
       </div>
     </div>
@@ -850,7 +829,7 @@ function FollowupCard({ followup: f, onView, onEdit, onComplete, onDelete }) {
 /* ═══════════════════════════════════════════════════════════════
    FOLLOW-UP ROW (LIST)
    ═══════════════════════════════════════════════════════════════ */
-function FollowupRow({ followup: f, selected, onToggle, onView, onEdit, onComplete, onDelete }) {
+function FollowupRow({ followup: f, selected, onToggle, onView, onEdit }) {
   const status = computeStatus(f);
   const meta = FOLLOWUP_STATUSES[status] || FOLLOWUP_STATUSES.pending;
   const type = typeMeta(f.type);
@@ -872,11 +851,16 @@ function FollowupRow({ followup: f, selected, onToggle, onView, onEdit, onComple
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-[11px] font-bold text-white shadow-sm">
           {initials(f.leadName)}
         </span>
-        <div className="min-w-0">
-          <button type="button" onClick={onView} className="block max-w-full truncate text-left text-sm font-semibold text-brand-ink hover:text-brand-magenta">
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onView}
+            title={f.leadName}
+            className="block w-full break-words text-left text-sm font-semibold leading-tight text-brand-ink hover:text-brand-magenta"
+          >
             {f.leadName || 'Unnamed lead'}
           </button>
-          <p className="truncate text-[11px] text-brand-ink/50">{f.leadPhone || f.leadEmail || '—'}</p>
+          <p className="mt-0.5 truncate text-[11px] text-brand-ink/50">{f.leadPhone || f.leadEmail || '—'}</p>
         </div>
       </div>
 
@@ -898,27 +882,19 @@ function FollowupRow({ followup: f, selected, onToggle, onView, onEdit, onComple
       </div>
 
       {/* Status */}
-      <div>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
+      <div className="pr-2">
+        <span className={`inline-flex w-full items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
           {meta.label}
         </span>
       </div>
 
       {/* Actions */}
       <div className="flex items-center justify-end gap-1.5">
-        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
+        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
           <Eye size={12} /> View
         </button>
-        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit follow-up">
+        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-3 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit follow-up">
           <Pencil size={12} /> Edit
-        </button>
-        {status !== 'completed' && status !== 'cancelled' && (
-          <button type="button" onClick={onComplete} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100" title="Mark completed">
-            <CheckCircle2 size={12} /> Done
-          </button>
-        )}
-        <button type="button" onClick={onDelete} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-semibold text-rose-500 transition-all hover:bg-rose-100" title="Delete follow-up">
-          <Trash2 size={12} /> Delete
         </button>
       </div>
     </div>

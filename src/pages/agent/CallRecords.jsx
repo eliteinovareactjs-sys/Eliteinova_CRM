@@ -1254,6 +1254,29 @@ function SearchIcon({ size = 16, className = '' }) {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    UNIFIED FILTER PANEL
    ================================================================ */
@@ -1700,6 +1723,7 @@ function CallRecordRow({
    RETRY MODAL
    ================================================================ */
 function RetryModal({ record, onClose, onSave }) {
+  useLockBodyScroll();
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -1768,6 +1792,7 @@ function RetryModal({ record, onClose, onSave }) {
    INCOMING CALL MODAL
    ================================================================ */
 function IncomingCallModal({ call, onAccept, onReject }) {
+  useLockBodyScroll();
   /* Auto-reject after 30 seconds */
   useEffect(() => {
     const t = setTimeout(onReject, 30000);
@@ -1882,6 +1907,7 @@ function SnapshotRow({ icon: Icon, label, value }) {
    NEW LEAD MODAL
    ================================================================ */
 function NewLeadModal({ incomingCall, onClose, onCreate }) {
+  useLockBodyScroll();
   const [name, setName] = useState('');
   const [source, setSource] = useState('Inbound Call');
   const [campaign, setCampaign] = useState('Q3 Outreach');
@@ -1996,6 +2022,7 @@ function NewLeadModal({ incomingCall, onClose, onCreate }) {
    CALL MODAL
    ================================================================ */
 function CallModal({ target, onClose, onEnd }) {
+  useLockBodyScroll();
   const [callState, setCallState] = useState('ringing');
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -2229,6 +2256,7 @@ function CallControl({ icon: Icon, label, active, onClick }) {
    DISPOSITION MODAL
    ================================================================ */
 function DispositionModal({ record, onClose, onSave }) {
+  useLockBodyScroll();
   const [disposition, setDisposition] = useState(record.outcome || 'Connected');
   const [notes, setNotes] = useState(record.notes || '');
   const [purpose, setPurpose] = useState(record.purpose || '');
@@ -2499,6 +2527,7 @@ function DispositionModal({ record, onClose, onSave }) {
    FOLLOW-UP MODAL
    ================================================================ */
 function FollowUpModal({ record, onClose, onSave }) {
+  useLockBodyScroll();
   const today = todayYMD();
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('10:00');
@@ -2597,6 +2626,7 @@ function FollowUpModal({ record, onClose, onSave }) {
    CALL RECORD DRAWER
    ================================================================ */
 function CallRecordDrawer({ record, siblingRecords, onClose, onCall, onFollowUp, onRetry, onViewLead }) {
+  useLockBodyScroll();
   const isMissed = record.status === 'missed';
   const isInbound = record.type === 'inbound';
   const [activeTab, setActiveTab] = useState('overview');

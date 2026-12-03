@@ -837,6 +837,29 @@ export default function MyLeads() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    ANIMATED STAT CARD
    ================================================================ */
@@ -1175,6 +1198,7 @@ function EmptyState({ hasFilters, onClear, tab }) {
    LEAD DRAWER
    ================================================================ */
 function LeadDrawer({ lead, onCall, onFollowUp, onAddNote, onEdit, onHistory, onDelete, onClose }) {
+  useLockBodyScroll();
   const bucket = bucketOf(lead.status);
   const priority = lead.priority || 'Medium';
   const recordings = useMemo(
@@ -1365,6 +1389,7 @@ function RecordingRow({ rec }) {
    CALL MODAL
    ================================================================ */
 function CallModal({ target, onClose, onEnd }) {
+  useLockBodyScroll();
   const [callState, setCallState] = useState('ringing');
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -1509,6 +1534,7 @@ function CallControl({ icon: Icon, label, active, onClick }) {
    FOLLOW-UP MODAL
    ================================================================ */
 function FollowUpModal({ lead, onClose, onSave }) {
+  useLockBodyScroll();
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('10:00');
@@ -1597,6 +1623,7 @@ function FollowUpModal({ lead, onClose, onSave }) {
    ADD LEAD MODAL
    ================================================================ */
 function AddLeadModal({ onSave, onClose }) {
+  useLockBodyScroll();
   const [form, setForm] = useState({
     name: '', mobile: '', email: '', leadSource: 'IVR',
     category: 'IVR Inbound', account: '', priority: 'Medium', campaign: 'Q3 Outreach',
@@ -1665,6 +1692,7 @@ function AddLeadModal({ onSave, onClose }) {
    IMPORT MODAL
    ================================================================ */
 function ImportModal({ onClose, onImport }) {
+  useLockBodyScroll();
   const [file, setFile] = useState(null);
   const [parsedRows, setParsedRows] = useState([]);
   const [parsing, setParsing] = useState(false);
@@ -1859,6 +1887,7 @@ function parseCSV(text) {
    EDIT LEAD MODAL
    ================================================================ */
 function EditLeadModal({ lead, onSave, onClose }) {
+  useLockBodyScroll();
   const [form, setForm] = useState({
     name: lead.name,
     mobile: lead.mobile,
@@ -1936,6 +1965,7 @@ function EditLeadModal({ lead, onSave, onClose }) {
    HISTORY MODAL
    ================================================================ */
 function HistoryModal({ lead, onClose }) {
+  useLockBodyScroll();
   const events = [
     { icon: Plus,      label: 'Lead created',                                                          at: '3 days ago',  color: 'bg-violet-100 text-brand-purple' },
     { icon: UserCheck, label: `Assigned to ${lead.assignedAgent || 'you'}`,                            at: '2 days ago',  color: 'bg-emerald-100 text-emerald-600' },
@@ -1993,6 +2023,7 @@ function HistoryModal({ lead, onClose }) {
    NOTES MODAL
    ================================================================ */
 function NotesModal({ lead, onSave, onClose }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
 
   return (
@@ -2054,6 +2085,7 @@ function NotesModal({ lead, onSave, onClose }) {
    CONFIRM DIALOG
    ================================================================ */
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">

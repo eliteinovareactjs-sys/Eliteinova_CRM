@@ -561,6 +561,28 @@ export default function Campaigns() {
   );
 }
 
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    KPI CARD
    ═══════════════════════════════════════════════════════════════ */
@@ -983,6 +1005,7 @@ function ProgressBar({ label, value, tone = 'purple' }) {
    CAMPAIGN MODAL
    ═══════════════════════════════════════════════════════════════ */
 function CampaignModal({ mode = 'create', initial = {}, agents, websiteLeads, onClose, onSubmit }) {
+  useLockBodyScroll();
   const isEdit = mode === 'edit';
   const [form, setForm] = useState({
     name: initial.name || '',
@@ -1388,6 +1411,7 @@ function ModalInput({ label, type = 'text', value, onChange, placeholder, icon: 
    CAMPAIGN DETAILS DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function CampaignDetailsDrawer({ campaign: c, agentName, onClose, onEdit, onMonitoring, onToggle }) {
+  useLockBodyScroll();
   const conversionRate = c.leads > 0 ? Math.round((c.converted / c.leads) * 100) : 0;
   const connectionRate = c.calls > 0 ? Math.round((c.connected / c.calls) * 100) : 0;
   const targetProgress = c.callTargets > 0 ? Math.round((c.calls / c.callTargets) * 100) : 0;
@@ -1515,6 +1539,7 @@ function CampaignDetailsDrawer({ campaign: c, agentName, onClose, onEdit, onMoni
    CAMPAIGN MONITORING DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function CampaignMonitoringDrawer({ campaign: c, onClose }) {
+  useLockBodyScroll();
   const conversionRate = c.leads > 0 ? Math.round((c.converted / c.leads) * 100) : 0;
   const connectionRate = c.calls > 0 ? Math.round((c.connected / c.calls) * 100) : 0;
   const targetProgress = c.callTargets > 0 ? Math.round((c.calls / c.callTargets) * 100) : 0;

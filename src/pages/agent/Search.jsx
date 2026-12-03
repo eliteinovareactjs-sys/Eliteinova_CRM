@@ -923,6 +923,29 @@ export default function Search() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    NEEDS ATTENTION STRIP
    ================================================================ */
@@ -1727,6 +1750,7 @@ function RecordDetailDrawer({
   record, allRecords, onClose, onCopyId,
   onCall, onWhatsApp, onFollowUp, onViewRelated,
 }) {
+  useLockBodyScroll();
   const isCustomer = record.recordType === 'customer';
   const idLabel = isCustomer ? record.customerId : record.leadId;
   const [activeTab, setActiveTab] = useState('overview');
@@ -2147,6 +2171,7 @@ function Row({ icon: Icon, label, value }) {
    SAVE SEARCH MODAL
    ================================================================ */
 function SaveSearchModal({ defaultName, onClose, onSave }) {
+  useLockBodyScroll();
   const [name, setName] = useState(defaultName);
 
   return (
@@ -2196,6 +2221,7 @@ function SaveSearchModal({ defaultName, onClose, onSave }) {
    CREATE LEAD MODAL
    ================================================================ */
 function CreateLeadModal({ prefill, onClose, onSave }) {
+  useLockBodyScroll();
   const [name, setName]         = useState(prefill.prefillName || '');
   const [mobile, setMobile]     = useState(prefill.prefillMobile || '');
   const [email, setEmail]       = useState('');

@@ -960,6 +960,29 @@ export default function Communication() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    HERO
    ================================================================ */
@@ -1477,6 +1500,7 @@ function MessageRow({ message, onView, onQuickAction, onRetry }) {
 function ConversationDrawer({
   conversation, permissions, onClose, onMarkRead, onPickChannel, onUpdateState, onReplyFU, onSnooze,
 }) {
+  useLockBodyScroll();
   const state = CONVERSATION_STATES[conversation.state] || CONVERSATION_STATES.resolved;
   const action = getNextAction(conversation);
   const ActionIcon = action.icon;
@@ -1817,6 +1841,7 @@ function ContextLine({ icon: Icon, label, value }) {
    MESSAGE DRAWER
    ================================================================ */
 function MessageDrawer({ message, permissions, onClose, onPickChannel, onRetry }) {
+  useLockBodyScroll();
   const channel = CHANNELS.find((c) => c.key === message.channel) || CHANNELS[0];
   const Icon = channel.icon;
   const isIncoming = message.direction === 'incoming';
@@ -1977,6 +2002,7 @@ function MessageDrawer({ message, permissions, onClose, onPickChannel, onRetry }
    RETRY MODAL
    ================================================================ */
 function RetryModal({ message, onClose, onRetry, onPickChannel }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-panel">
@@ -2047,6 +2073,7 @@ function RetryModal({ message, onClose, onRetry, onPickChannel }) {
    SNOOZE MODAL
    ================================================================ */
 function SnoozeModal({ message, onClose, onSave }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
@@ -2086,6 +2113,7 @@ function SnoozeModal({ message, onClose, onSave }) {
    REPLY + FOLLOW-UP MODAL
    ================================================================ */
 function ReplyFollowUpModal({ target, onClose, onSend }) {
+  useLockBodyScroll();
   const [channel, setChannel] = useState('whatsapp');
   const [body, setBody] = useState('');
   const [date, setDate] = useState(todayYMD());
@@ -2201,6 +2229,7 @@ function ReplyFollowUpModal({ target, onClose, onSend }) {
    COMPOSE MODAL
    ================================================================ */
 function ComposeModal({ initialChannel = 'sms', preset, onClose, onSend }) {
+  useLockBodyScroll();
   const [channel, setChannel] = useState(initialChannel);
   const [customer, setCustomer] = useState(preset?.customer || '');
   const [mobile, setMobile] = useState(preset?.mobile || '');
@@ -2370,6 +2399,7 @@ function ComposeModal({ initialChannel = 'sms', preset, onClose, onSend }) {
    QUICK ACTION MODAL
    ================================================================ */
 function QuickActionModal({ target, permissions, onClose, onPick }) {
+  useLockBodyScroll();
   const actions = [
     { key: 'call',     label: 'Call',       icon: Phone,         tone: 'rose' },
     { key: 'whatsapp', label: 'WhatsApp',   icon: MessageCircle, tone: 'emerald' },
@@ -2431,6 +2461,7 @@ function QuickActionModal({ target, permissions, onClose, onPick }) {
    NOTE MODAL
    ================================================================ */
 function NoteModal({ message, onClose, onSave }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">

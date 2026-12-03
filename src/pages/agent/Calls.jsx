@@ -659,6 +659,29 @@ export default function Calls() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    CALLBACK QUEUE CARD
    ================================================================ */
@@ -946,6 +969,7 @@ function CallRow({ call, missedMode, onView, onCall, onSchedule }) {
    IN-CALL MODAL
    ================================================================ */
 function CallModal({ target, inQueue, queueIndex, queueSize, nextTarget, onSkip, onClose, onEnd }) {
+  useLockBodyScroll();
   const [callState, setCallState] = useState('ringing');
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -1217,6 +1241,7 @@ function CallControl({ icon: Icon, label, active, onClick }) {
    CALL DETAIL DRAWER
    ================================================================ */
 function CallDetailDrawer({ call, onClose, onCall, onSchedule }) {
+  useLockBodyScroll();
   const type = call.type === 'inbound' || call.type === 'incoming' ? 'inbound' : 'outbound';
   const status = call.status || 'connected';
   const customer = call.customer || call.leadName || 'Unknown';
@@ -1418,6 +1443,7 @@ function CallDetailDrawer({ call, onClose, onCall, onSchedule }) {
    CALL WRAP-UP MODAL
    ================================================================ */
 function CallWrapUpModal({ call, inQueue, onClose, onSave }) {
+  useLockBodyScroll();
   const [disposition, setDisposition] = useState(call.outcome || 'Connected');
   const [notes, setNotes] = useState(call.notes || '');
   const [tags, setTags] = useState([]);
@@ -1698,6 +1724,7 @@ function CallWrapUpModal({ call, inQueue, onClose, onSave }) {
    FOLLOW-UP MODAL
    ================================================================ */
 function FollowUpModal({ call, onClose, onSave }) {
+  useLockBodyScroll();
   const today = ymd(new Date());
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('10:00');

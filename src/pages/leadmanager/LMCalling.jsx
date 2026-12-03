@@ -69,9 +69,9 @@ const BAR_COLORS = {
 };
 
 const LEAD_GRID =
-  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_100px_190px]';
+  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_100px_200px]';
 const CALL_GRID =
-  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.4fr)_80px_120px_160px]';
+  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.4fr)_80px_120px_220px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -940,8 +940,13 @@ function LeadRow({ lead: l, lastCall, onCall, onView }) {
         >
           <Phone size={12} /> Call
         </button>
-        <button type="button" onClick={onView} title="View profile & activity" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
-          <Eye size={13} />
+        <button
+          type="button"
+          onClick={onView}
+          title="View profile & activity"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink/70 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
+        >
+          <Eye size={12} /> View
         </button>
       </div>
     </div>
@@ -1047,9 +1052,9 @@ function CallRow({ call: c, lead, onCall, onDisposition, onView }) {
           onClick={() => lead && onView(lead)}
           disabled={!lead}
           title={lead ? 'View lead activity' : 'No matching lead'}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-30"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink/70 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
       </div>
     </div>

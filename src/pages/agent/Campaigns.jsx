@@ -874,6 +874,29 @@ export default function Campaigns() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    TODAY'S CALLING FOCUS STRIP — now truly date-aware
    ================================================================ */
@@ -1370,6 +1393,7 @@ function CampaignLeadCard({ lead, todayISO, onCall, onView }) {
    CAMPAIGN DRAWER
    ================================================================ */
 function CampaignDrawer({ campaign, leads, todayISO, onClose, onStartQueue, onCallLead, onViewLead }) {
+  useLockBodyScroll();
   const c = campaign;
   const progress = c.totalLeads > 0 ? Math.round((c.callsCompleted / c.totalLeads) * 100) : 0;
   const pendingLeads = leads.filter((l) => l.status === 'pending');
@@ -1601,6 +1625,7 @@ function DetailChip({ icon: Icon, label, truncate }) {
    LEAD DETAIL DRAWER
    ================================================================ */
 function LeadDetailDrawer({ lead, campaign, todayISO, onClose, onCall, onNote, onNotInterested }) {
+  useLockBodyScroll();
   const l = lead;
   const c = campaign;
   const leadRef = LEADS.find((x) => x.mobile === l.mobile);
@@ -1820,6 +1845,7 @@ function Row({ icon: Icon, label, value }) {
    CALL MODAL
    ================================================================ */
 function CallModal({ target, inQueue, queueIndex, queueSize, nextLead, onSkip, onMinimize, onClose, onEnd }) {
+  useLockBodyScroll();
   const [callState, setCallState] = useState('ringing');
   const [seconds, setSeconds] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -2052,6 +2078,7 @@ function MiniCallDock({ target, queueIndex, queueSize, onExpand, onEnd }) {
    DISPOSITION MODAL
    ================================================================ */
 function DispositionModal({ lead, initialNotes = '', onClose, onSave }) {
+  useLockBodyScroll();
   const [disposition, setDisposition] = useState('Connected');
   const [notes, setNotes] = useState(initialNotes);
   const [scheduleFollowUp, setScheduleFollowUp] = useState(false);
@@ -2141,6 +2168,7 @@ function DispositionModal({ lead, initialNotes = '', onClose, onSave }) {
    NOTE MODAL
    ================================================================ */
 function NoteModal({ lead, onClose, onSave }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">

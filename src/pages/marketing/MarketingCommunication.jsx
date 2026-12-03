@@ -405,6 +405,29 @@ export default function MarketingCommunication() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    SUBCOMPONENTS
    ═══════════════════════════════════════════════════════════════ */
@@ -763,6 +786,7 @@ function TemplateModal({ mode = 'create', initial = {}, onClose, onSubmit }) {
 }
 
 function TemplateDetailsDrawer({ template, onClose, onEdit, onCopy, onUse }) {
+  useLockBodyScroll();
   const cat = findCategory(template.category);
   const CatIcon = cat.icon;
   const tone = TONE_CLASSES[cat.tone];
@@ -936,6 +960,7 @@ function SendMessageModal({ prefill, templates, onClose, onSend }) {
    ═══════════════════════════════════════════════════════════════ */
 
 function ModalShell({ title, subtitle, children, onClose, icon: Icon, wide }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} overflow-hidden rounded-2xl bg-white shadow-panel`}>
@@ -982,6 +1007,7 @@ function InfoBox({ label, value, color = 'purple' }) {
 }
 
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">

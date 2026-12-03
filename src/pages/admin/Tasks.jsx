@@ -786,6 +786,29 @@ export default function Tasks() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    KPI CARD
    ═══════════════════════════════════════════════════════════════ */
@@ -1970,6 +1993,7 @@ function NotificationModal({ agents, onClose, onSubmit }) {
    TASK DETAILS DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function TaskDetailsDrawer({ task, onClose, onEdit, onComplete, onReopen }) {
+  useLockBodyScroll();
   const isCompleted = task.status === 'Completed';
   const isCancelled = task.status === 'Cancelled';
   const isOverdue = task.dueDate < today() && !isCompleted && !isCancelled;
@@ -2061,6 +2085,7 @@ function TaskDetailsDrawer({ task, onClose, onEdit, onComplete, onReopen }) {
    REMINDER DETAILS DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function ReminderDetailsDrawer({ reminder, onClose, onEdit, onComplete }) {
+  useLockBodyScroll();
   const config = REMINDER_TYPES.find((t) => t.key === reminder.type) || REMINDER_TYPES[0];
   const Icon = config.icon;
   const isCompleted = reminder.status === 'Completed';
@@ -2132,6 +2157,7 @@ function ReminderDetailsDrawer({ reminder, onClose, onEdit, onComplete }) {
    NOTIFICATION DETAILS DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function NotificationDetailsDrawer({ notification: n, onClose, onMarkRead, onMarkUnread }) {
+  useLockBodyScroll();
   const config = NOTIFICATION_TYPES.find((t) => t.key === n.type) || NOTIFICATION_TYPES[0];
   const Icon = config.icon;
 
@@ -2209,6 +2235,7 @@ function NotificationDetailsDrawer({ notification: n, onClose, onMarkRead, onMar
    SHARED SUBCOMPONENTS
    ═══════════════════════════════════════════════════════════════ */
 function ModalShell({ title, subtitle, children, onClose, icon: Icon, iconTone = 'purple' }) {
+  useLockBodyScroll();
   const tones = {
     purple:  'from-brand-magenta to-brand-purple',
     amber:   'from-amber-500 to-orange-500',

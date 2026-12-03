@@ -133,6 +133,29 @@ const formatShortDate = (val) => {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 };
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* Escape-key hook (stable listener, always calls latest handler) */
 function useEscape(enabled, handler) {
   const handlerRef = useRef(handler);
@@ -900,6 +923,7 @@ function ProgressBar({ label, value, tone = 'purple' }) {
    POST MODAL (Create/Edit)
    ═══════════════════════════════════════════════════════════════ */
 function PostModal({ mode = 'create', initial = null, onClose, onSubmit }) {
+  useLockBodyScroll();
   const seed = initial || {};
   const isEdit = mode === 'edit';
 
@@ -1115,6 +1139,7 @@ function ModalInput({ label, type = 'text', value, onChange, placeholder, icon: 
    POST DETAIL DRAWER
    ═══════════════════════════════════════════════════════════════ */
 function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChange, onConnect, onDelete }) {
+  useLockBodyScroll();
   const st = STATUS_STYLES[p.status] || STATUS_STYLES.Active;
   const StatusIcon = st.icon;
   const PlatformIcon = PLATFORM_ICONS[p.platform] || Globe;
@@ -1337,6 +1362,7 @@ function EmptyState({ hasFilters, onClear, onCreate }) {
 }
 
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   useEscape(true, onCancel);
   return (
     <div

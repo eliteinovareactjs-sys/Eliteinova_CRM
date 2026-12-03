@@ -864,6 +864,29 @@ export default function FollowUps() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    TODAY'S FOCUS CARD
    ================================================================ */
@@ -1199,6 +1222,7 @@ function FollowUpCard({
    SNOOZE MODAL
    ================================================================ */
 function SnoozeModal({ followUp, onClose, onPick }) {
+  useLockBodyScroll();
   const options = [
     { key: '15min',    label: 'In 15 minutes',  icon: Timer,   hint: 'Quick snooze' },
     { key: '30min',    label: 'In 30 minutes',  icon: Timer,   hint: '' },
@@ -1255,6 +1279,7 @@ function SnoozeModal({ followUp, onClose, onPick }) {
    DISPOSITION MODAL
    ================================================================ */
 function DispositionModal({ followUp, initialNotes = '', onClose, onSave }) {
+  useLockBodyScroll();
   const [outcome, setOutcome] = useState('Connected');
   const [notes, setNotes] = useState(initialNotes);
   const [rescheduleDate, setRescheduleDate] = useState(followUp.date);
@@ -1658,6 +1683,7 @@ function DayFollowUpsPanel({ dateKey, followUps, onClear, onView, onCall, onComp
    ADD FOLLOW-UP MODAL
    ================================================================ */
 function AddFollowUpModal({ defaultDate, onClose, onSave }) {
+  useLockBodyScroll();
   const today = todayYMD();
 
   const [form, setForm] = useState({
@@ -1768,6 +1794,7 @@ function AddFollowUpModal({ defaultDate, onClose, onSave }) {
 function FollowUpDrawer({
   followUp, onClose, onCall, onComplete, onReschedule, onSnooze, onNote, onCancel, onNotInterested,
 }) {
+  useLockBodyScroll();
   const f = followUp;
 
   const lead = useMemo(
@@ -1986,6 +2013,7 @@ function FollowUpDrawer({
    NOTE MODAL
    ================================================================ */
 function NoteModal({ followUp, onClose, onSave }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
@@ -2046,6 +2074,7 @@ function NoteModal({ followUp, onClose, onSave }) {
    RESCHEDULE MODAL
    ================================================================ */
 function RescheduleModal({ followUp, onClose, onSave }) {
+  useLockBodyScroll();
   const [date, setDate] = useState(followUp.date);
   const [time, setTime] = useState(followUp.time);
 
@@ -2113,6 +2142,7 @@ function RescheduleModal({ followUp, onClose, onSave }) {
    CALL MODAL
    ================================================================ */
 function CallModal({ target, inQueue, queueIndex, queueSize, nextFollowUp, onSkip, onClose, onEnd }) {
+  useLockBodyScroll();
   const [seconds, setSeconds] = useState(0);
   const [notes, setNotes] = useState('');
   const [muted, setMuted] = useState(false);

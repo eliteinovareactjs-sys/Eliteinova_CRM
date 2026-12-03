@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, ChevronLeft, ChevronRight, X, Star, Layers, Globe, Megaphone,
   Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, CalendarDays,
-  Users, Clock, Zap, Eye, Pencil, Trash2, Grid3x3, List, UserCheck,
+  Users, Clock, Zap, Eye, Pencil, Grid3x3, List, UserCheck,
   UserPlus, Briefcase, Activity, MessageSquare, User, MapPin, Calendar,
   Sparkles, Target, ShieldAlert, Copy, Ban, ArrowRightCircle, Flag,
   CircleSlash, ShieldCheck, ChevronsLeft, ChevronsRight, Settings2,
@@ -75,7 +75,7 @@ const TONES = {
 };
 
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.7fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_120px_140px_215px]';
+  'grid items-center gap-3 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.3fr)_minmax(0,1fr)_100px_112px_148px]';
 
 /* Project-specific qualification field templates */
 const QUALIFICATION_TEMPLATES = {
@@ -209,7 +209,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
   const [bulkStage, setBulkStage] = useState('');
   const [editingLead, setEditingLead] = useState(null);
   const [viewingId, setViewingId] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [toast, setToast] = useState(null);
   const [templateProject, setTemplateProject] = useState('Property');
@@ -357,13 +356,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
     updateLead(id, updates);
     setEditingLead(null);
     showToast('Lead qualification updated successfully');
-  };
-
-  const handleDeleteLead = (id) => {
-    setLeads((prev) => prev.filter((l) => l.id !== id));
-    setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
-    setConfirmDelete(null);
-    showToast('Lead deleted', 'error');
   };
 
   const clearFilters = () => { setSearch(''); setPriorityFilter('all'); setSourceFilter('all'); };
@@ -627,14 +619,13 @@ export default function LMQualification({ view: initialView = 'all' }) {
                   fields={activeFields}
                   onView={() => setViewingId(l.id)}
                   onEdit={() => setEditingLead(l)}
-                  onDelete={() => setConfirmDelete(l)}
-                  onAdvance={() => advanceStage(l)}
                 />
               ))}
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-brand-lilac/70 bg-white">
-              <div className={`${LIST_GRID} border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50`}>
+            <div className="overflow-x-auto rounded-xl border border-brand-lilac/70 bg-white">
+  <div className="min-w-[860px]">
+  <div className={`${LIST_GRID} border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50`}>
                 <input
                   type="checkbox"
                   checked={allOnPageSelected}
@@ -659,10 +650,9 @@ export default function LMQualification({ view: initialView = 'all' }) {
                   onToggle={toggleRow}
                   onView={() => setViewingId(l.id)}
                   onEdit={() => setEditingLead(l)}
-                  onDelete={() => setConfirmDelete(l)}
-                  onAdvance={() => advanceStage(l)}
                 />
               ))}
+              </div>
             </div>
           )}
 
@@ -743,16 +733,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
           />
         )}
 
-        {confirmDelete && (
-          <ConfirmDialog
-            title={`Delete "${confirmDelete.name}"?`}
-            message="This will permanently delete this lead. This action cannot be undone."
-            confirmLabel="Delete Lead"
-            onCancel={() => setConfirmDelete(null)}
-            onConfirm={() => handleDeleteLead(confirmDelete.id)}
-          />
-        )}
-
         {toast && <Toast message={toast.msg} type={toast.type} />}
       </div>
     </div>
@@ -760,15 +740,14 @@ export default function LMQualification({ view: initialView = 'all' }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   QUALIFICATION CARD (GRID)
+   QUALIFICATION CARD (GRID) — actions: View + Edit
    ═══════════════════════════════════════════════════════════════ */
-function QualificationCard({ lead: l, fields, onView, onEdit, onDelete, onAdvance }) {
+function QualificationCard({ lead: l, fields, onView, onEdit }) {
   const meta = QUAL_STAGES[l.qualStage] || QUAL_STAGES.new;
   const prio = priorityMeta(l.priority);
   const ch = channelOf(l);
   const ChIcon = ch.icon;
   const score = qualificationScore(l, fields);
-  const canAdvance = STAGE_FLOW.indexOf(l.qualStage) >= 0 && STAGE_FLOW.indexOf(l.qualStage) < STAGE_FLOW.length - 1;
 
   return (
     <div className="group relative flex flex-col rounded-2xl border-2 border-brand-lilac/80 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:border-brand-magenta/50 hover:shadow-[0_20px_45px_-15px_rgba(227,28,121,0.25)]">
@@ -838,14 +817,6 @@ function QualificationCard({ lead: l, fields, onView, onEdit, onDelete, onAdvanc
           <button type="button" onClick={onEdit} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-2 py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit qualification">
             <Pencil size={12} className="shrink-0" /> <span className="truncate">Edit</span>
           </button>
-          {canAdvance && (
-            <button type="button" onClick={onAdvance} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-2 text-xs font-semibold text-emerald-600 transition-all hover:bg-emerald-100" title="Advance stage">
-              <ArrowRightCircle size={12} className="shrink-0" /> <span className="truncate">Advance</span>
-            </button>
-          )}
-          <button type="button" onClick={onDelete} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-xs font-semibold text-rose-500 transition-all hover:bg-rose-100 ${canAdvance ? '' : 'col-span-2'}`} title="Delete lead">
-            <Trash2 size={12} className="shrink-0" /> <span className="truncate">Delete</span>
-          </button>
         </div>
       </div>
     </div>
@@ -853,15 +824,14 @@ function QualificationCard({ lead: l, fields, onView, onEdit, onDelete, onAdvanc
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   QUALIFICATION ROW (LIST)
+   QUALIFICATION ROW (LIST) — actions: View + Edit
    ═══════════════════════════════════════════════════════════════ */
-function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit, onDelete, onAdvance }) {
+function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit }) {
   const meta = QUAL_STAGES[l.qualStage] || QUAL_STAGES.new;
   const ch = channelOf(l);
   const ChIcon = ch.icon;
   const isSelected = selected.has(l.id);
   const score = qualificationScore(l, fields);
-  const canAdvance = STAGE_FLOW.indexOf(l.qualStage) >= 0 && STAGE_FLOW.indexOf(l.qualStage) < STAGE_FLOW.length - 1;
 
   return (
     <div className={`${LIST_GRID} border-b border-brand-lilac/50 px-4 py-3 text-xs transition-colors last:border-b-0 hover:bg-brand-mist/50 ${isSelected ? 'bg-brand-magenta/[0.04]' : ''}`}>
@@ -878,11 +848,16 @@ function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit,
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-[11px] font-bold text-white shadow-sm">
           {initials(l.name)}
         </span>
-        <div className="min-w-0">
-          <button type="button" onClick={onView} className="block max-w-full truncate text-left text-sm font-semibold text-brand-ink hover:text-brand-magenta">
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onView}
+            title={l.name}
+            className="block w-full break-words text-left text-sm font-semibold leading-tight text-brand-ink hover:text-brand-magenta"
+          >
             {l.name || 'Unnamed lead'}
           </button>
-          <p className="truncate text-[11px] text-brand-ink/50">{formatDate(leadDate(l))}</p>
+          <p className="mt-0.5 truncate text-[11px] text-brand-ink/50">{formatDate(leadDate(l))}</p>
         </div>
       </div>
 
@@ -911,26 +886,18 @@ function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit,
 
       {/* Stage */}
       <div>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
+        <span className={`inline-flex w-full items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
           {meta.label}
         </span>
       </div>
 
       {/* Actions */}
       <div className="flex items-center justify-end gap-1.5">
-        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
+        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
           <Eye size={12} /> View
         </button>
-        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit qualification">
+        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-3 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit qualification">
           <Pencil size={12} /> Edit
-        </button>
-        {canAdvance && (
-          <button type="button" onClick={onAdvance} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100" title="Advance stage">
-            <ArrowRightCircle size={12} /> Next
-          </button>
-        )}
-        <button type="button" onClick={onDelete} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-[11px] font-semibold text-rose-500 transition-all hover:bg-rose-100" title="Delete lead">
-          <Trash2 size={12} /> Delete
         </button>
       </div>
     </div>
@@ -971,6 +938,10 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setQual = (key) => (e) => setQualification((q) => ({ ...q, [key]: e.target.value }));
+
+  /* Next stage in the flow (replaces the old "Next" button in the list) */
+  const flowIdx = STAGE_FLOW.indexOf(form.qualStage);
+  const nextStage = flowIdx >= 0 && flowIdx < STAGE_FLOW.length - 1 ? STAGE_FLOW[flowIdx + 1] : null;
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -1089,6 +1060,16 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
                 </select>
               </label>
             </div>
+
+            {nextStage && (
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, qualStage: nextStage }))}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-600 transition-all hover:bg-emerald-100"
+              >
+                <ArrowRightCircle size={13} /> Advance to {QUAL_STAGES[nextStage].label}
+              </button>
+            )}
           </EditSection>
 
           <EditSection icon={MessageSquare} title="Notes">
@@ -1253,7 +1234,7 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
                   l.qualStage === 'not_qualified' ? 'border-slate-400 bg-slate-100' : 'border-brand-lilac/60 bg-white hover:border-rose-300'
                 }`}
               >
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ${l.qualStage === 'not_qualified' ? TONES.slate : TONES.slate}`}>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ${TONES.slate}`}>
                   <XCircle size={12} />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -1329,40 +1310,6 @@ function InfoRow({ icon: Icon, label, value }) {
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
         <span className="truncate font-semibold text-brand-ink">{value}</span>
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   CONFIRM DIALOG
-   ═══════════════════════════════════════════════════════════════ */
-function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
-  useLockBodyScroll();
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCancel(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
-  return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-500">
-            <AlertCircle size={18} />
-          </div>
-          <h3 className="font-display text-base font-semibold text-brand-ink">{title}</h3>
-        </div>
-        <p className="mb-5 text-sm text-brand-ink/60">{message}</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-brand-lilac py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/40">
-            Cancel
-          </button>
-          <button type="button" onClick={onConfirm} className="flex-1 rounded-xl bg-rose-500 py-2.5 text-sm font-semibold text-white hover:bg-rose-600">
-            {confirmLabel}
-          </button>
-        </div>
       </div>
     </div>
   );

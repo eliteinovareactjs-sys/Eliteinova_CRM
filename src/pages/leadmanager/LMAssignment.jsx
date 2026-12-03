@@ -4,7 +4,7 @@ import {
   Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X, Layers, Globe,
   Megaphone, Phone, Mail, CheckCircle2, AlertCircle, Building2, Users, Eye, Grid3x3,
   List, UserCheck, UserPlus, UserMinus, Tag, MapPin, Repeat, Gauge, Shuffle,
-  ArrowLeftRight, History, Zap, Clock, Activity, Calendar, Briefcase, Target,
+  ArrowLeftRight, History, Zap, Clock, Activity, Calendar, Briefcase, Pencil,
   Filter, MessageSquare,
 } from 'lucide-react';
 
@@ -82,7 +82,7 @@ const BAR_COLORS = {
 };
 
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_100px_200px]';
+  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_100px_190px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -117,10 +117,16 @@ const workloadMeta = (open, capacity) => {
   return { pct, tone: 'emerald', label: 'Light' };
 };
 
+/* Every lead gets a guaranteed unique id so selection/keys never collide */
 const buildLeads = (websiteId) =>
   (LEADS || [])
     .filter((l) => (l.websiteId ?? l.projectId) === websiteId)
-    .map((l) => ({ ...l, status: l.status || 'Fresh', assignedAgent: l.assignedAgent || 'Unassigned' }));
+    .map((l, i) => ({
+      ...l,
+      id: l.id ?? `lead-${i}`,
+      status: l.status || 'Fresh',
+      assignedAgent: l.assignedAgent || 'Unassigned',
+    }));
 
 /* Ref-counted scroll lock so stacked drawers/modals never leave the page locked */
 let scrollLockCount = 0;
@@ -149,12 +155,24 @@ function useLockBodyScroll() {
   }, []);
 }
 
+/* Latest-handler ref so the listener is attached once, and only the top-most layer reacts */
+const escapeStack = [];
 function useEscape(handler) {
+  const ref = useRef(handler);
+  ref.current = handler;
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') handler(); };
+    const token = {};
+    escapeStack.push(token);
+    const onKey = (e) => {
+      if (e.key === 'Escape' && escapeStack[escapeStack.length - 1] === token) ref.current();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [handler]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const i = escapeStack.indexOf(token);
+      if (i >= 0) escapeStack.splice(i, 1);
+    };
+  }, []);
 }
 
 function getPageNumbers(current, total) {
@@ -252,6 +270,12 @@ export default function LMAssignment({ view: initialView = 'all' }) {
     setHistory([]);
     setSelected(new Set());
     setPage(1);
+    setViewingId(null);
+    setWorkloadAgentId(null);
+    setAssignCtx(null);
+    setConfirmUnassign(null);
+    setAgentFilter('all');
+    setTeamFilter('all');
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
@@ -451,7 +475,8 @@ export default function LMAssignment({ view: initialView = 'all' }) {
   );
 
   /* ========== HANDLERS ========== */
-  const openAssign = (leadList, opts = {}) => {
+  /* Opens the Edit Assignment modal (assign / reassign / transfer / unassign) */
+  const openEdit = (leadList, opts = {}) => {
     setViewingId(null);
     setWorkloadAgentId(null);
     setAssignCtx({ leads: leadList, ...opts });
@@ -577,11 +602,11 @@ export default function LMAssignment({ view: initialView = 'all' }) {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            <StatCard icon={Layers}    label="Total Leads"     value={stats.total}        color="purple" />
-            <StatCard icon={UserCheck} label="Assigned"        value={stats.assigned}     color="emerald" />
-            <StatCard icon={UserMinus} label="Unassigned"      value={stats.unassigned}   color="rose" />
-            <StatCard icon={Users}     label="Active Agents"   value={stats.activeAgents} color="emerald" />
-            <StatCard icon={Gauge}     label="Avg Open / Agent" value={stats.avgOpen}     color="amber" />
+            <StatCard icon={Layers}    label="Total Leads"      value={stats.total}        color="purple" />
+            <StatCard icon={UserCheck} label="Assigned"         value={stats.assigned}     color="emerald" />
+            <StatCard icon={UserMinus} label="Unassigned"       value={stats.unassigned}   color="rose" />
+            <StatCard icon={Users}     label="Active Agents"    value={stats.activeAgents} color="emerald" />
+            <StatCard icon={Gauge}     label="Avg Open / Agent" value={stats.avgOpen}      color="amber" />
           </div>
         </div>
 
@@ -737,10 +762,10 @@ export default function LMAssignment({ view: initialView = 'all' }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => openAssign(selectedLeads)}
+                  onClick={() => openEdit(selectedLeads)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-3.5 py-1.5 text-xs font-semibold text-brand-purple hover:border-brand-magenta/40"
                 >
-                  <ArrowLeftRight size={12} /> Team / Transfer…
+                  <Pencil size={12} /> Edit selected…
                 </button>
                 {selectedLeads.some(isAssigned) && (
                   <button
@@ -774,8 +799,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
                     selected={selected.has(l.id)}
                     onToggle={() => toggleRow(l.id)}
                     onView={() => setViewingId(l.id)}
-                    onAssign={() => openAssign([l])}
-                    onUnassign={() => requestUnassign([l])}
+                    onEdit={() => openEdit([l])}
                   />
                 ))}
               </div>
@@ -804,8 +828,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
                     selected={selected.has(l.id)}
                     onToggle={() => toggleRow(l.id)}
                     onView={() => setViewingId(l.id)}
-                    onAssign={() => openAssign([l])}
-                    onUnassign={() => requestUnassign([l])}
+                    onEdit={() => openEdit([l])}
                   />
                 ))}
               </div>
@@ -840,7 +863,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
                     onWorkload={() => setWorkloadAgentId(a.id)}
                     onLeads={() => viewLeadsForAgent(a)}
                     onTransfer={() =>
-                      openAssign((leadsByAgent[a.id] || []).filter(isOpen), {
+                      openEdit((leadsByAgent[a.id] || []).filter(isOpen), {
                         defaultAction: 'Transfer',
                         excludeAgentId: a.id,
                       })
@@ -867,7 +890,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
                     unassignedCount={unassignedLeads.length}
                     onLeads={() => viewLeadsForTeam(t.name)}
                     onAssign={() =>
-                      openAssign(unassignedLeads, {
+                      openEdit(unassignedLeads, {
                         defaultAction: 'Assign',
                         preset: { type: 'team', value: t.name },
                       })
@@ -931,8 +954,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
             agent={agentOfLead(viewingLead)}
             entries={history.filter((h) => h.leadId === viewingLead.id)}
             onClose={() => setViewingId(null)}
-            onAssign={() => openAssign([viewingLead])}
-            onUnassign={() => requestUnassign([viewingLead])}
+            onEdit={() => openEdit([viewingLead])}
           />
         )}
 
@@ -945,7 +967,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
             onClose={() => setWorkloadAgentId(null)}
             onLeads={() => viewLeadsForAgent(workloadAgent)}
             onTransfer={() =>
-              openAssign((leadsByAgent[workloadAgent.id] || []).filter(isOpen), {
+              openEdit((leadsByAgent[workloadAgent.id] || []).filter(isOpen), {
                 defaultAction: 'Transfer',
                 excludeAgentId: workloadAgent.id,
               })
@@ -964,8 +986,8 @@ export default function LMAssignment({ view: initialView = 'all' }) {
             preset={assignCtx.preset}
             onClose={() => setAssignCtx(null)}
             onSubmit={(plan, opts) => {
-              commitAssignments(plan, opts);
-              setAssignCtx(null);
+              const n = commitAssignments(plan, opts);
+              if (n > 0) setAssignCtx(null);
             }}
           />
         )}
@@ -1000,6 +1022,11 @@ function BulkPanel({ agents, teams, baseLoad, unassignedLeads, selectedLeads, on
   const [scope, setScope] = useState('unassigned');
   const [poolIds, setPoolIds] = useState(() => new Set(agents.filter((a) => a.status === 'Active').map((a) => a.id)));
 
+  /* Re-seed the pool when the project's agents change */
+  useEffect(() => {
+    setPoolIds(new Set(agents.filter((a) => a.status === 'Active').map((a) => a.id)));
+  }, [agents]);
+
   const effectiveScope = scope === 'selected' && selectedLeads.length === 0 ? 'unassigned' : scope;
   const targetLeads = effectiveScope === 'selected' ? selectedLeads : unassignedLeads;
   const pool = useMemo(() => agents.filter((a) => poolIds.has(a.id)), [agents, poolIds]);
@@ -1032,7 +1059,7 @@ function BulkPanel({ agents, teams, baseLoad, unassignedLeads, selectedLeads, on
     setPoolIds((prev) => {
       const next = new Set(prev);
       const allIn = ids.every((id) => next.has(id));
-      ids.forEach((id) => (allIn ? next.delete(id) : next.add(id)));
+      ids.forEach((id) => { if (allIn) next.delete(id); else next.add(id); });
       return next;
     });
   };
@@ -1203,10 +1230,9 @@ function BulkPanel({ agents, teams, baseLoad, unassignedLeads, selectedLeads, on
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   LEAD CARD (GRID) & ROW (LIST)
+   LEAD CARD (GRID) & ROW (LIST)  — actions: Edit + View only
    ═══════════════════════════════════════════════════════════════ */
-function LeadCard({ lead: l, agent, selected, onToggle, onView, onAssign, onUnassign }) {
-  const assigned = isAssigned(l);
+function LeadCard({ lead: l, agent, selected, onToggle, onView, onEdit }) {
   return (
     <div className={`group relative flex flex-col rounded-2xl border-2 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:shadow-[0_20px_45px_-15px_rgba(227,28,121,0.25)] ${selected ? 'border-brand-magenta/60' : 'border-brand-lilac/80 hover:border-brand-magenta/50'}`}>
       <span className="pointer-events-none absolute inset-x-0 top-0 h-1 origin-left scale-x-0 rounded-t-2xl bg-gradient-to-r from-brand-magenta to-brand-purple transition-transform duration-500 group-hover:scale-x-100" />
@@ -1253,21 +1279,12 @@ function LeadCard({ lead: l, agent, selected, onToggle, onView, onAssign, onUnas
           <div className="mt-1"><OwnerChip lead={l} agent={agent} /></div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onEdit} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-2 py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110">
+            <Pencil size={12} className="shrink-0" /> <span className="truncate">Edit</span>
+          </button>
           <button type="button" onClick={onView} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white px-2 py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
             <Eye size={12} className="shrink-0" /> <span className="truncate">View</span>
-          </button>
-          <button type="button" onClick={onAssign} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-2 py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110">
-            {assigned ? <Shuffle size={12} className="shrink-0" /> : <UserPlus size={12} className="shrink-0" />}
-            <span className="truncate">{assigned ? 'Reassign' : 'Assign'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onUnassign}
-            disabled={!assigned}
-            className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2 py-2 text-xs font-semibold text-rose-500 transition-all hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <UserMinus size={12} className="shrink-0" /> <span className="truncate">Unassign</span>
           </button>
         </div>
       </div>
@@ -1275,8 +1292,7 @@ function LeadCard({ lead: l, agent, selected, onToggle, onView, onAssign, onUnas
   );
 }
 
-function LeadRow({ lead: l, agent, selected, onToggle, onView, onAssign, onUnassign }) {
-  const assigned = isAssigned(l);
+function LeadRow({ lead: l, agent, selected, onToggle, onView, onEdit }) {
   return (
     <div className={`${LIST_GRID} border-b border-brand-lilac/50 px-4 py-3 text-xs transition-colors last:border-b-0 hover:bg-brand-mist/50 ${selected ? 'bg-brand-magenta/[0.04]' : ''}`}>
       <input
@@ -1307,20 +1323,11 @@ function LeadRow({ lead: l, agent, selected, onToggle, onView, onAssign, onUnass
       <div><StatusChip status={l.status} /></div>
 
       <div className="flex items-center justify-end gap-1.5">
-        <button type="button" onClick={onAssign} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110">
-          {assigned ? <Shuffle size={12} /> : <UserPlus size={12} />} {assigned ? 'Reassign' : 'Assign'}
+        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-3 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110">
+          <Pencil size={12} /> Edit
         </button>
-        <button type="button" onClick={onView} title="View details" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
-          <Eye size={13} />
-        </button>
-        <button
-          type="button"
-          onClick={onUnassign}
-          disabled={!assigned}
-          title="Unassign"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-500 transition-all hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          <UserMinus size={13} />
+        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink/70 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+          <Eye size={12} /> View
         </button>
       </div>
     </div>
@@ -1479,7 +1486,8 @@ function HistoryRow({ entry: h }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   ASSIGN MODAL (assign / reassign / transfer, agent or team)
+   EDIT ASSIGNMENT MODAL
+   Assign / Reassign / Transfer / Unassign — to an agent or a team
    ═══════════════════════════════════════════════════════════════ */
 function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, preset, onClose, onSubmit }) {
   useLockBodyScroll();
@@ -1488,7 +1496,7 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
   const eligible = useMemo(() => agents.filter((a) => a.id !== excludeAgentId), [agents, excludeAgentId]);
   const teamOptions = useMemo(() => Array.from(new Set(eligible.map((a) => a.team))), [eligible]);
   const anyAssigned = leads.some(isAssigned);
-  const actionOptions = anyAssigned ? ['Reassign', 'Transfer'] : ['Assign'];
+  const actionOptions = anyAssigned ? ['Reassign', 'Transfer', 'Unassign'] : ['Assign'];
 
   const [targetType, setTargetType] = useState(preset?.type || 'agent');
   const [agentId, setAgentId] = useState('');
@@ -1497,33 +1505,46 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
+  const isUnassign = action === 'Unassign';
+  const assignedCount = leads.filter(isAssigned).length;
   const selectedAgent = eligible.find((a) => a.id === agentId);
   const incomingOpen = leads.filter(isOpen).length;
   const projected = selectedAgent ? (baseLoad[selectedAgent.id] || 0) + incomingOpen : 0;
-  const overCap = targetType === 'agent' && selectedAgent && projected > selectedAgent.capacity;
+  const overCap = !isUnassign && targetType === 'agent' && selectedAgent && projected > selectedAgent.capacity;
   const verbMap = { Assign: 'assigned to', Reassign: 'reassigned to', Transfer: 'transferred to' };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (leads.length === 0) return setError('There are no leads to assign');
+    if (leads.length === 0) return setError('There are no leads to edit');
+
+    if (isUnassign) {
+      const targets = leads.filter(isAssigned);
+      if (!targets.length) return setError('None of these leads has an owner');
+      return onSubmit(targets.map((lead) => ({ lead, agent: null })), {
+        method: targets.length > 1 ? 'Bulk' : 'Manual',
+        note: note.trim(),
+        verb: 'unassigned',
+      });
+    }
+
     if (targetType === 'agent') {
       if (!selectedAgent) return setError('Choose an agent');
-      onSubmit(leads.map((lead) => ({ lead, agent: selectedAgent })), {
+      return onSubmit(leads.map((lead) => ({ lead, agent: selectedAgent })), {
         actionOverride: action,
         method: leads.length > 1 ? 'Bulk' : 'Manual',
         note: note.trim(),
         verb: `${verbMap[action]} ${selectedAgent.name}`,
       });
-    } else {
-      const pool = eligible.filter((a) => a.team === team);
-      if (!pool.length) return setError('Choose a team with at least one agent');
-      onSubmit(planDistribution(leads, pool, 'workload', baseLoad), {
-        actionOverride: action,
-        method: 'Team-wise',
-        note: note.trim(),
-        verb: `distributed across ${team}`,
-      });
     }
+
+    const pool = eligible.filter((a) => a.team === team);
+    if (!pool.length) return setError('Choose a team with at least one agent');
+    return onSubmit(planDistribution(leads, pool, 'workload', baseLoad), {
+      actionOverride: action,
+      method: 'Team-wise',
+      note: note.trim(),
+      verb: `distributed across ${team}`,
+    });
   };
 
   const inputCls = 'w-full rounded-xl border border-brand-lilac bg-white px-3 py-2.5 text-sm text-brand-ink placeholder:text-brand-ink/40 focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20';
@@ -1531,7 +1552,7 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
   const preview = leads.slice(0, 3);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Assign leads">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit assignment">
       <div className="absolute inset-0 bg-brand-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <form
         onSubmit={handleSubmit}
@@ -1541,9 +1562,12 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
         <div className="flex items-center justify-between border-b border-brand-lilac/70 px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-[0_4px_12px_-4px_rgba(227,28,121,0.5)]">
-              <UserCheck size={15} />
+              <Pencil size={14} />
             </span>
-            <h2 className="font-display text-[15px] font-bold text-brand-ink">{action} Leads</h2>
+            <div>
+              <h2 className="font-display text-[15px] font-bold leading-tight text-brand-ink">Edit Assignment</h2>
+              <p className="text-[11px] text-brand-ink/50">{action} {leads.length === 1 ? 'this lead' : `${leads.length} leads`}</p>
+            </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-brand-ink/50 hover:bg-brand-lilac/50 hover:text-brand-magenta">
             <X size={16} />
@@ -1568,24 +1592,35 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
                 </span>
               )}
             </div>
-            {leads.length === 1 && isAssigned(leads[0]) && (
-              <p className="mt-2 text-[11px] text-brand-ink/60">Currently with <span className="font-semibold text-brand-ink">{leads[0].assignedAgent}</span></p>
+            {leads.length === 1 && (
+              <p className="mt-2 text-[11px] text-brand-ink/60">
+                Currently with{' '}
+                <span className="font-semibold text-brand-ink">{isAssigned(leads[0]) ? leads[0].assignedAgent : 'nobody (unassigned)'}</span>
+              </p>
             )}
           </div>
 
+          {/* Action picker */}
           {actionOptions.length > 1 && (
             <div>
               <span className={labelCls}>Action</span>
               <div className="flex gap-2">
                 {actionOptions.map((a) => {
                   const Icon = ACTIONS[a].icon;
+                  const on = action === a;
+                  const danger = a === 'Unassign';
                   return (
                     <button
                       key={a}
                       type="button"
-                      onClick={() => setAction(a)}
+                      aria-pressed={on}
+                      onClick={() => { setAction(a); setError(''); }}
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                        action === a ? 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta' : 'border-brand-lilac text-brand-ink/60 hover:bg-brand-lilac/30'
+                        on
+                          ? danger
+                            ? 'border-rose-400 bg-rose-50 text-rose-600'
+                            : 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta'
+                          : 'border-brand-lilac text-brand-ink/60 hover:bg-brand-lilac/30'
                       }`}
                     >
                       <Icon size={13} /> {a}
@@ -1596,58 +1631,65 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
             </div>
           )}
 
-          <div>
-            <span className={labelCls}>Assign to</span>
-            <div className="mb-3 flex gap-2">
-              {[{ key: 'agent', label: 'Agent', icon: UserCheck }, { key: 'team', label: 'Team', icon: Users }].map((t) => {
-                const Icon = t.icon;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => { setTargetType(t.key); setError(''); }}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                      targetType === t.key ? 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta' : 'border-brand-lilac text-brand-ink/60 hover:bg-brand-lilac/30'
-                    }`}
-                  >
-                    <Icon size={13} /> {t.label}
-                  </button>
-                );
-              })}
-            </div>
+          {isUnassign ? (
+            <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-600">
+              <AlertCircle size={14} className="mt-0.5 shrink-0" />
+              {assignedCount} lead{assignedCount === 1 ? '' : 's'} will lose the current owner and return to the unassigned pool.
+            </p>
+          ) : (
+            <div>
+              <span className={labelCls}>{action === 'Assign' ? 'Assign to' : `${action} to`}</span>
+              <div className="mb-3 flex gap-2">
+                {[{ key: 'agent', label: 'Agent', icon: UserCheck }, { key: 'team', label: 'Team', icon: Users }].map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => { setTargetType(t.key); setError(''); }}
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                        targetType === t.key ? 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta' : 'border-brand-lilac text-brand-ink/60 hover:bg-brand-lilac/30'
+                      }`}
+                    >
+                      <Icon size={13} /> {t.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            {targetType === 'agent' ? (
-              <select value={agentId} onChange={(e) => { setAgentId(e.target.value); setError(''); }} className={inputCls}>
-                <option value="">Choose an agent…</option>
-                {teamOptions.map((t) => (
-                  <optgroup key={t} label={t}>
-                    {eligible.filter((a) => a.team === t).map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name} · {baseLoad[a.id] || 0}/{a.capacity} open{a.status && a.status !== 'Active' ? ` · ${a.status}` : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            ) : (
-              <>
-                <select value={team} onChange={(e) => { setTeam(e.target.value); setError(''); }} className={inputCls}>
-                  {teamOptions.length === 0 && <option value="">No teams available</option>}
-                  {teamOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+              {targetType === 'agent' ? (
+                <select value={agentId} onChange={(e) => { setAgentId(e.target.value); setError(''); }} className={inputCls}>
+                  <option value="">Choose an agent…</option>
+                  {teamOptions.map((t) => (
+                    <optgroup key={t} label={t}>
+                      {eligible.filter((a) => a.team === t).map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} · {baseLoad[a.id] || 0}/{a.capacity} open{a.status && a.status !== 'Active' ? ` · ${a.status}` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
-                <p className="mt-1.5 text-[11px] text-brand-ink/50">
-                  Leads are spread across the team's agents, always favouring the lightest workload.
-                </p>
-              </>
-            )}
+              ) : (
+                <>
+                  <select value={team} onChange={(e) => { setTeam(e.target.value); setError(''); }} className={inputCls}>
+                    {teamOptions.length === 0 && <option value="">No teams available</option>}
+                    {teamOptions.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <p className="mt-1.5 text-[11px] text-brand-ink/50">
+                    Leads are spread across the team's agents, always favouring the lightest workload.
+                  </p>
+                </>
+              )}
 
-            {overCap && (
-              <p className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold text-amber-600">
-                <AlertCircle size={12} className="mt-0.5 shrink-0" />
-                {selectedAgent.name} would have {projected} open leads against a capacity of {selectedAgent.capacity}.
-              </p>
-            )}
-          </div>
+              {overCap && (
+                <p className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold text-amber-600">
+                  <AlertCircle size={12} className="mt-0.5 shrink-0" />
+                  {selectedAgent.name} would have {projected} open leads against a capacity of {selectedAgent.capacity}.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="block">
@@ -1656,7 +1698,7 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
-                placeholder="Reason for this assignment…"
+                placeholder="Reason for this change…"
                 className={`${inputCls} resize-none`}
               />
             </label>
@@ -1673,7 +1715,14 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
           <button type="button" onClick={onClose} className="rounded-full border border-brand-lilac bg-white px-4 py-2 text-xs font-semibold text-brand-ink/70 hover:border-brand-magenta/40">
             Cancel
           </button>
-          <button type="submit" className="rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-5 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)] hover:-translate-y-0.5">
+          <button
+            type="submit"
+            className={`rounded-full px-5 py-2 text-xs font-semibold text-white hover:-translate-y-0.5 ${
+              isUnassign
+                ? 'bg-rose-500 shadow-sm hover:bg-rose-600'
+                : 'bg-gradient-to-r from-brand-magenta to-brand-purple shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+            }`}
+          >
             Confirm {action}
           </button>
         </div>
@@ -1683,16 +1732,17 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   LEAD DRAWER (with assignment timeline)
+   LEAD DRAWER (View — with assignment timeline)
    ═══════════════════════════════════════════════════════════════ */
-function LeadDrawer({ lead: l, agent, entries, onClose, onAssign, onUnassign }) {
+function LeadDrawer({ lead: l, agent, entries, onClose, onEdit }) {
   useLockBodyScroll();
   useEscape(onClose);
   const assigned = isAssigned(l);
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Lead details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
+      <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
+      <div className="relative h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <Avatar name={l.name} size="lg" />
@@ -1735,7 +1785,7 @@ function LeadDrawer({ lead: l, agent, entries, onClose, onAssign, onUnassign }) 
               <InfoRow icon={UserCheck} label="Assigned To" value={assigned ? l.assignedAgent : 'Unassigned'} />
               <InfoRow icon={Users}     label="Team"        value={agent?.team || '—'} />
               <InfoRow icon={Clock}     label="Assigned At" value={l.assignedAt ? formatDateTime(l.assignedAt) : '—'} />
-              <InfoRow icon={Gauge}     label="Agent Load"  value={agent ? `${agent.capacity} cap.` : '—'} />
+              <InfoRow icon={Gauge}     label="Agent Cap."  value={agent ? `${agent.capacity} leads` : '—'} />
             </div>
           </div>
 
@@ -1767,17 +1817,9 @@ function LeadDrawer({ lead: l, agent, entries, onClose, onAssign, onUnassign }) 
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <button type="button" onClick={onAssign} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-xs font-semibold text-white shadow-card hover:brightness-110">
-              {assigned ? <Shuffle size={13} /> : <UserPlus size={13} />} {assigned ? 'Reassign' : 'Assign'}
-            </button>
-            <button
-              type="button"
-              onClick={onUnassign}
-              disabled={!assigned}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <UserMinus size={13} /> Unassign
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={onEdit} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-xs font-semibold text-white shadow-card hover:brightness-110">
+              <Pencil size={13} /> Edit Assignment
             </button>
             <button type="button" onClick={onClose} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2.5 text-xs font-semibold text-brand-ink hover:bg-brand-lilac/40">
               Close
@@ -1809,7 +1851,8 @@ function AgentDrawer({ agent: a, stats, agentLeads, unassignedCount, onClose, on
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Agent workload" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
+      <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
+      <div className="relative h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <Avatar name={a.name} size="lg" />
@@ -1852,7 +1895,7 @@ function AgentDrawer({ agent: a, stats, agentLeads, unassignedCount, onClose, on
             <SectionHead icon={UserPlus} title="Assign Unassigned Leads" />
             <p className="text-xs text-brand-ink/60">
               {unassignedCount} unassigned lead{unassignedCount === 1 ? '' : 's'} available.
-              {room > 0 ? ` ${a.name.split(' ')[0]} has room for ${room} more.` : ' This agent is at capacity.'}
+              {room > 0 ? ` ${String(a.name).split(' ')[0]} has room for ${room} more.` : ' This agent is at capacity.'}
             </p>
             <div className="flex items-center gap-2">
               <input

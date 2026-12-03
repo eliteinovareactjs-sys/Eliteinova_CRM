@@ -674,6 +674,29 @@ export default function Reminders() {
   );
 }
 
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = 'hidden';
+    html.style.overflow = 'hidden';
+
+    // also lock the nearest scrollable layout container if you have one
+    const main = document.querySelector('main');
+    const prevMain = main ? main.style.overflow : '';
+    if (main) main.style.overflow = 'hidden';
+
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+      if (main) main.style.overflow = prevMain;
+    };
+  }, []);
+}
+
 /* ================================================================
    NEXT UP HERO CARD
    ================================================================ */
@@ -988,6 +1011,7 @@ function ReminderCard({
    REMINDER DRAWER
    ================================================================ */
 function ReminderDrawer({ reminder, onClose, onComplete, onSnooze, onCall, onNote, onReschedule, onDelete }) {
+  useLockBodyScroll();
   const r = reminder;
   const meta = TYPE_META[r.type] || TYPE_META.followup;
   const Icon = meta.icon;
@@ -1188,6 +1212,7 @@ function QuickAction({ icon: Icon, label }) {
    NOTE MODAL
    ================================================================ */
 function NoteModal({ reminder, onClose, onSave }) {
+  useLockBodyScroll();
   const [text, setText] = useState('');
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
@@ -1248,6 +1273,7 @@ function NoteModal({ reminder, onClose, onSave }) {
    RESCHEDULE MODAL
    ================================================================ */
 function RescheduleModal({ reminder, onClose, onSave }) {
+  useLockBodyScroll();
   const [date, setDate] = useState(reminder.date);
   const [time, setTime] = useState(reminder.time);
 
@@ -1345,6 +1371,7 @@ function RescheduleModal({ reminder, onClose, onSave }) {
    SNOOZE MODAL
    ================================================================ */
 function SnoozeModal({ reminder, onClose, onSave }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
@@ -1384,6 +1411,7 @@ function SnoozeModal({ reminder, onClose, onSave }) {
    COMPLETE MODAL
    ================================================================ */
 function CompleteModal({ reminder, onClose, onSave }) {
+  useLockBodyScroll();
   const [outcome, setOutcome] = useState('Customer contacted');
   const [note, setNote] = useState('');
   const [scheduleNext, setScheduleNext] = useState(false);
@@ -1490,6 +1518,7 @@ function CompleteModal({ reminder, onClose, onSave }) {
    CALL MODAL
    ================================================================ */
 function CallModal({ target, onClose, onEnd }) {
+  useLockBodyScroll();
   const [seconds, setSeconds] = useState(0);
   const [notes, setNotes] = useState('');
   const [outcome, setOutcome] = useState('Connected');
@@ -1565,6 +1594,7 @@ function CallModal({ target, onClose, onEnd }) {
    CONFIRM DIALOG
    ================================================================ */
 function ConfirmDialog({ title, message, confirmLabel, onCancel, onConfirm }) {
+  useLockBodyScroll();
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-panel">
