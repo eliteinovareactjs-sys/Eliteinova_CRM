@@ -69,7 +69,7 @@ const BAR_COLORS = {
 };
 
 const LEAD_GRID =
-  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_100px_200px]';
+  'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_104px_200px]';
 const CALL_GRID =
   'grid items-center gap-4 grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1.4fr)_80px_120px_220px]';
 
@@ -929,7 +929,7 @@ function LeadRow({ lead: l, lastCall, onCall, onView }) {
 
       <LastCallInfo lead={l} lastCall={lastCall} />
 
-      <div><StatusChip status={l.status} /></div>
+      <div className="pr-1"><StatusChip status={l.status} fullWidth /></div>
 
       <div className="flex items-center justify-end gap-1.5">
         <button
@@ -1738,10 +1738,15 @@ function DispositionChip({ call }) {
   );
 }
 
-function StatusChip({ status, large = false }) {
+function StatusChip({ status, large = false, fullWidth = false }) {
   const s = status || 'Fresh';
+  const size = fullWidth
+    ? 'w-full px-2 py-1 text-[10px]'
+    : large
+    ? 'px-3 py-1.5 text-xs'
+    : 'px-2.5 py-1 text-[10px]';
   return (
-    <span className={`inline-flex shrink-0 rounded-full font-bold uppercase ring-1 ${TONES[STATUS_TONES[s] || 'slate']} ${large ? 'px-3 py-1.5 text-xs' : 'px-2.5 py-1 text-[10px]'}`}>
+    <span className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-bold uppercase ring-1 ${TONES[STATUS_TONES[s] || 'slate']} ${size}`}>
       {s}
     </span>
   );

@@ -140,7 +140,7 @@ export default function Reports() {
 
   /* ========== CHART DATA — Call volume (from mock) ========== */
   const callTrendData = useMemo(() => {
-    return DAILY_CALL_TREND.map((d) => ({
+    return (DAILY_CALL_TREND || []).map((d) => ({
       day: d.day,
       calls: d.calls,
       connected: Math.round(d.calls * 0.7),
@@ -251,12 +251,12 @@ export default function Reports() {
 
   /* ========== CHART DATA — Credit usage ========== */
   const creditData = useMemo(() => {
-    return scope.credits.map((c) => ({
+    return (scope.credits || []).map((c) => ({
       name: projectName(c.projectId),
-      balance: c.balance,
-      used: c.used,
-      limit: c.limit,
-      pct: Math.round((c.used / c.limit) * 100),
+      balance: c.balance || 0,
+      used: c.used || 0,
+      limit: c.limit || 1,
+      pct: Math.round(((c.used || 0) / (c.limit || 1)) * 100),
     }));
   }, [scope.credits]);
 
@@ -265,7 +265,7 @@ export default function Reports() {
     const statuses = ['Today', 'Upcoming', 'Overdue', 'Completed'];
     return statuses.map((s) => ({
       name: s,
-      value: scope.followUps.filter((f) => f.status === s).length,
+      value: (scope.followUps || []).filter((f) => f.status === s).length,
     }));
   }, [scope.followUps]);
 
@@ -1204,7 +1204,7 @@ function CommunicationTab({ communicationData, metrics }) {
 }
 
 /* ================= USAGE TAB ================= */
-function UsageTab({ creditData, followUpData }) {
+function UsageTab({ creditData = [], followUpData = [] }) {
   return (
     <div className="space-y-6">
       <div className="card">
@@ -1220,7 +1220,7 @@ function UsageTab({ creditData, followUpData }) {
                 <div className="mb-1.5 flex items-center justify-between text-xs">
                   <span className="font-semibold text-brand-ink">{c.name}</span>
                   <span className="text-brand-ink/60 tabular-nums">
-                    {c.used.toLocaleString()} / {c.limit.toLocaleString()} ({c.pct}%)
+                    {(c.used || 0).toLocaleString()} / {(c.limit || 0).toLocaleString()} ({c.pct || 0}%)
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-brand-lilac">
@@ -1232,7 +1232,7 @@ function UsageTab({ creditData, followUpData }) {
                         ? 'bg-gradient-to-r from-amber-500 to-orange-400'
                         : 'bg-gradient-to-r from-brand-purple to-brand-magenta'
                     }`}
-                    style={{ width: `${Math.min(c.pct, 100)}%` }}
+                    style={{ width: `${Math.min(c.pct || 0, 100)}%` }}
                   />
                 </div>
               </div>
