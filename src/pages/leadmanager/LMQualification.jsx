@@ -1117,15 +1117,15 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Lead qualification details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-sm font-bold text-white shadow-sm">
+      <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-sm font-bold text-white shadow-sm">
               {initials(l.name)}
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">{l.id}</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{l.name}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{l.name}</h3>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
@@ -1133,7 +1133,7 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${TONES[meta.tone]}`}>
               {meta.label}
@@ -1156,15 +1156,15 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
               <div className="min-w-0 flex-1">
                 <p className="font-display text-lg font-bold text-brand-ink">{l.name}</p>
                 <p className="font-mono text-[11px] text-brand-ink/50">{l.id}</p>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-brand-ink/70">
+                <div className="mt-2 space-y-1.5 text-xs text-brand-ink/70">
                   {leadPhone(l) && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Phone size={11} className="text-brand-magenta" /> {leadPhone(l)}
+                    <span className="flex items-center gap-1.5">
+                      <Phone size={11} className="shrink-0 text-brand-magenta" /> {leadPhone(l)}
                     </span>
                   )}
                   {leadEmail(l) && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Mail size={11} className="text-brand-magenta" /> {leadEmail(l)}
+                    <span className="flex items-center gap-1.5 break-all">
+                      <Mail size={11} className="shrink-0 text-brand-magenta" /> {leadEmail(l)}
                     </span>
                   )}
                 </div>
@@ -1256,7 +1256,7 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
                 {templateProject} Qualification Fields
               </h4>
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3">
               {fields.map((f) => (
                 <InfoRow
                   key={f.key}
@@ -1309,7 +1309,7 @@ function InfoRow({ icon: Icon, label, value }) {
       </span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

@@ -968,7 +968,7 @@ function AgentDetailDrawer({ agent, groups, websiteLeads, activityLog, assignmen
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white">
@@ -1134,7 +1134,7 @@ function AgentDetailDrawer({ agent, groups, websiteLeads, activityLog, assignmen
               <span className="font-mono text-xs text-brand-ink/50">{metrics.totalDurationMin}m total</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <DetailStat label="Total"     value={metrics.calls}       tone="purple"  icon={Phone} />
               <DetailStat label="Inbound"   value={metrics.inbound}     tone="emerald" icon={PhoneIncoming} />
               <DetailStat label="Outbound"  value={metrics.outbound}    tone="purple"  icon={PhoneOutgoing} />

@@ -1260,15 +1260,15 @@ function CampaignDetailsDrawer({ campaign: c, onClose, onEdit, onMonitoring, onT
       aria-label="Campaign details"
       className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
     >
-      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
+      <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
               <Megaphone size={18} />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">Campaign Details</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{c.name}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{c.name}</h3>
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
@@ -1276,7 +1276,7 @@ function CampaignDetailsDrawer({ campaign: c, onClose, onEdit, onMonitoring, onT
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${st.chip}`}>
               <StatusIcon size={12} /> {c.status}
@@ -1305,7 +1305,7 @@ function CampaignDetailsDrawer({ campaign: c, onClose, onEdit, onMonitoring, onT
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <DetailStat icon={Target}       label="Total Leads" value={c.leads ?? 0}     color="rose" />
             <DetailStat icon={CheckCircle2} label="Qualified"   value={c.qualified ?? 0} color="purple" />
             <DetailStat icon={TrendingUp}   label="Converted"   value={c.converted ?? 0} color="emerald" />
@@ -1314,7 +1314,7 @@ function CampaignDetailsDrawer({ campaign: c, onClose, onEdit, onMonitoring, onT
 
           <div className="card !p-5 space-y-3">
             <SectionTitle icon={Sparkles} label="Campaign Information" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <InfoRow icon={Briefcase}  label="Project"           value={c.project} />
               <InfoRow icon={Globe}      label="Marketing Channel" value={c.channel} />
               <InfoRow icon={Users}      label="Target Audience"   value={c.audience || '—'} />
@@ -1434,15 +1434,15 @@ function CampaignMonitoringDrawer({ campaign: c, onClose }) {
       aria-label="Campaign monitoring"
       className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
     >
-      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
+      <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
               <BarChart3 size={18} />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">Campaign Monitoring</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{c.name}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{c.name}</h3>
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
@@ -1450,7 +1450,7 @@ function CampaignMonitoringDrawer({ campaign: c, onClose }) {
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="relative overflow-hidden rounded-2xl border border-brand-lilac bg-gradient-to-br from-brand-mist/60 to-white p-5">
             <span className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-brand-magenta/10 blur-3xl" />
             <div className="relative flex items-center justify-between gap-3">
@@ -1475,7 +1475,7 @@ function CampaignMonitoringDrawer({ campaign: c, onClose }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3">
             <MonitorTile icon={CheckCircle2} label="Qualified"      value={c.qualified ?? 0}              tone="emerald" subtitle={`${c.leads ? Math.round((c.qualified / c.leads) * 100) : 0}% of leads`} />
             <MonitorTile icon={Target}       label="Converted"      value={c.converted ?? 0}              tone="emerald" subtitle={`${conversionRate}% conversion`} />
             <MonitorTile icon={Star}         label="Follow-ups"     value={c.followUpsGenerated ?? 0}     tone="purple" subtitle="Generated" />
@@ -1609,7 +1609,7 @@ function InfoRow({ icon: Icon, label, value }) {
       </span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 // src/pages/superadmin/Reports.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, PieChart, Pie, Cell, Legend, AreaChart, Area,
@@ -53,6 +53,30 @@ export default function Reports() {
   const [rangeOpen, setRangeOpen] = useState(false);
   const [drilldown, setDrilldown] = useState(null); // for drill-down drawer
   const [toast, setToast] = useState(null);
+
+    /* Lock background scroll while the drill-down drawer is open */
+  useEffect(() => {
+    if (!drilldown) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const prev = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+    };
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    return () => {
+      body.style.overflow = prev.overflow;
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.width = prev.width;
+      window.scrollTo(0, scrollY);
+    };
+  }, [drilldown]);
 
   /* ========== HELPERS ========== */
   const showToast = (msg, type = 'success') => {
@@ -1298,8 +1322,14 @@ function DrilldownDrawer({ drilldown, onClose, projectName }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-purple to-brand-magenta text-white">

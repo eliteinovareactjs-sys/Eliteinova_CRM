@@ -1311,10 +1311,10 @@ function SourceDetailDrawer({ source: s, onClose, onEdit, onStatusChange }) {
       aria-label="Source details"
       className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
     >
-      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
+      <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
               <SourceIcon size={18} />
             </span>
             <div className="min-w-0">
@@ -1327,7 +1327,7 @@ function SourceDetailDrawer({ source: s, onClose, onEdit, onStatusChange }) {
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${st.chip}`}>
               <StatusIcon size={12} /> {s.status}
@@ -1347,7 +1347,7 @@ function SourceDetailDrawer({ source: s, onClose, onEdit, onStatusChange }) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <DetailStat icon={Users}        label="Total Leads" value={s.leads ?? 0}     color="rose" />
             <DetailStat icon={CheckCircle2} label="Qualified"   value={s.qualified ?? 0} color="purple" />
             <DetailStat icon={Target}       label="Converted"   value={s.converted ?? 0} color="emerald" />
@@ -1356,7 +1356,7 @@ function SourceDetailDrawer({ source: s, onClose, onEdit, onStatusChange }) {
 
           <div className="card !p-5 space-y-3">
             <SectionTitle icon={Briefcase} label="Source Information" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <InfoRow icon={Share2}            label="Source"       value={s.source} />
               <InfoRow icon={Layers}            label="Category"     value={s.category} />
               <InfoRow icon={Tag}               label="Source Type"  value={s.sourceType || '—'} />
@@ -1464,7 +1464,7 @@ function InfoRow({ icon: Icon, label, value }) {
       </span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

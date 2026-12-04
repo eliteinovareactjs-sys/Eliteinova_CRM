@@ -1,5 +1,5 @@
 // src/pages/superadmin/Credits.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Coins, TrendingUp, TrendingDown, Plus, X, Search, Filter, Building2,
   ChevronDown, Eye, Trash2, Download, BarChart3, Percent,
@@ -92,6 +92,33 @@ export default function Credits() {
   const [viewingTransaction, setViewingTransaction] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [toast, setToast] = useState(null);
+
+    /* Lock background scroll while any modal/drawer/dialog is open */
+  const anyOverlayOpen =
+    showTopUpModal || showAllocateModal || !!viewingTransaction || !!confirmDelete;
+
+  useEffect(() => {
+    if (!anyOverlayOpen) return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const prev = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+    };
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
+    return () => {
+      body.style.overflow = prev.overflow;
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.width = prev.width;
+      window.scrollTo(0, scrollY);
+    };
+  }, [anyOverlayOpen]);
 
   /* ========== HELPERS ========== */
   const projectName = (id) =>
@@ -1190,7 +1217,7 @@ function TopUpModal({ projects, onClose, onSubmit }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-4">
       <div className="my-8 w-full max-w-md rounded-2xl bg-white p-6 shadow-panel">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1366,7 +1393,7 @@ function AllocateModal({ projects, onClose, onSubmit }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/40 p-4">
       <div className="my-8 w-full max-w-md rounded-2xl bg-white p-6 shadow-panel">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1465,8 +1492,14 @@ function AllocateModal({ projects, onClose, onSubmit }) {
 function TransactionDrawer({ transaction: t, projectName, onClose }) {
   const isTopUp = t.type === 'topup' || num(t.amount) > 0;
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="h-full w-full max-w-lg overflow-y-auto bg-white shadow-panel">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
           <div className="flex items-center gap-3">
             <div

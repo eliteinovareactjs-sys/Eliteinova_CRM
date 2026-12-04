@@ -1154,17 +1154,17 @@ function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChang
       role="dialog"
       aria-modal="true"
       aria-label="Post details"
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
     >
-      <div className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-panel animate-slide-in-right">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 ${theme.bg} ${theme.fg} ${theme.border} shadow-sm`}>
+      <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 ${theme.bg} ${theme.fg} ${theme.border} shadow-sm`}>
               <PlatformIcon size={18} />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">{p.platform}</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{p.post}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{p.post}</h3>
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
@@ -1172,7 +1172,7 @@ function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChang
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${st.chip}`}>
               <StatusIcon size={12} /> {p.status}
@@ -1187,7 +1187,7 @@ function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChang
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3">
             <DetailStat icon={Users}        label="Total Leads" value={p.leads}            color="rose" />
             <DetailStat icon={CheckCircle2} label="Qualified"   value={p.qualified}        color="purple" />
             <DetailStat icon={Target}       label="Converted"   value={p.converted}        color="emerald" />
@@ -1196,7 +1196,7 @@ function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChang
 
           <div className="card !p-5 space-y-3">
             <SectionTitle icon={Activity} label="Post Information" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <InfoRow icon={Globe}         label="Platform"     value={p.platform} />
               <InfoRow icon={Megaphone}     label="Campaign"     value={p.campaign || '—'} />
               <InfoRow icon={MessageSquare} label="Post/Content" value={p.post} />
@@ -1241,7 +1241,7 @@ function PostDetailDrawer({ post: p, onClose, onEdit, onDuplicate, onStatusChang
 
           <div className="card !p-5">
             <SectionTitle icon={Radio} label="Actions" />
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 [&>button]:justify-center">
               <button
                 onClick={onEdit}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-3 py-2 text-xs font-semibold text-white shadow-card hover:brightness-110"
@@ -1324,7 +1324,7 @@ function InfoRow({ icon: Icon, label, value }) {
       </span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

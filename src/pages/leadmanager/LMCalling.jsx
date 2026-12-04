@@ -1595,13 +1595,13 @@ function LeadDrawer({ lead: l, timeline, onClose, onCall, onDisposition }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Lead activity" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
-      <div className="h-full w-full max-w-2xl animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
+      <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar name={l.name} size="lg" />
-            <div>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">{l.id}</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{l.name}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{l.name}</h3>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
@@ -1609,7 +1609,7 @@ function LeadDrawer({ lead: l, timeline, onClose, onCall, onDisposition }) {
           </button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={l.status} large />
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-lilac/60 px-3 py-1.5 text-xs font-bold text-brand-purple">
@@ -1624,7 +1624,7 @@ function LeadDrawer({ lead: l, timeline, onClose, onCall, onDisposition }) {
 
           <div className="card !p-5 space-y-3">
             <SectionHead icon={Phone} title="Contact" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <InfoRow icon={Phone}     label="Phone"    value={leadPhone(l) || '—'} />
               <InfoRow icon={Mail}      label="Email"    value={leadEmail(l) || '—'} />
               <InfoRow icon={Megaphone} label="Campaign" value={leadCampaign(l) || '—'} />
@@ -1660,7 +1660,7 @@ function LeadDrawer({ lead: l, timeline, onClose, onCall, onDisposition }) {
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-brand-ink/50">
+                    <p className="break-words text-[11px] text-brand-ink/50">
                       {formatDateTime(c.at)} · {formatDur(c.duration)} · {c.agent} · {c.method}
                     </p>
                     {c.notes && (
@@ -1780,7 +1780,7 @@ function InfoRow({ icon: Icon, label, value }) {
       </span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

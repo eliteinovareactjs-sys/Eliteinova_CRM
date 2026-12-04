@@ -1023,21 +1023,27 @@ function TaskDetailDrawer({ task: t, onClose, onEdit, onComplete, onStart, onReo
 
   useLockBodyScroll();
 
+    useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm"><CatIcon size={18} /></span>
-            <div>
+      <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm"><CatIcon size={18} /></span>
+            <div className="min-w-0">
               <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">{t.id}</p>
-              <h3 className="font-display text-base font-bold text-brand-ink">{t.title}</h3>
+              <h3 className="truncate font-display text-base font-bold text-brand-ink">{t.title}</h3>
             </div>
           </div>
           <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close details"><X size={18} /></button>
         </div>
 
-        <div className="space-y-5 p-6">
+        <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${st.chip}`}><StatusIcon size={12} />{t.status}</span>
             {t.assignee && <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-lilac/60 px-3 py-1.5 text-xs font-bold text-brand-purple"><Users size={12} />{t.assignee}</span>}
@@ -1051,9 +1057,9 @@ function TaskDetailDrawer({ task: t, onClose, onEdit, onComplete, onStart, onReo
               <div className="min-w-0 flex-1">
                 <p className="font-display text-lg font-bold text-brand-ink">{t.title}</p>
                 <p className="font-mono text-[11px] text-brand-ink/50">{t.id} · {t.category}</p>
-                <div className="mt-2 flex flex-wrap gap-3 text-xs text-brand-ink/70">
-                  <span className="inline-flex items-center gap-1.5"><Calendar size={11} className="text-brand-magenta" /> Due {formatShortDate(t.due)} ({relativeDue(t.due)})</span>
-                  {t.project && <span className="inline-flex items-center gap-1.5"><Target size={11} className="text-brand-magenta" />{t.project}</span>}
+                <div className="mt-2 space-y-1.5 text-xs text-brand-ink/70">
+                  <span className="flex items-center gap-1.5"><Calendar size={11} className="shrink-0 text-brand-magenta" /> Due {formatShortDate(t.due)} ({relativeDue(t.due)})</span>
+                  {t.project && <span className="flex items-center gap-1.5 break-words"><Target size={11} className="shrink-0 text-brand-magenta" />{t.project}</span>}
                 </div>
               </div>
             </div>
@@ -1061,7 +1067,7 @@ function TaskDetailDrawer({ task: t, onClose, onEdit, onComplete, onStart, onReo
 
           <div className="card !p-5 space-y-3">
             <SectionTitle icon={CheckSquare} label="Task Details" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <InfoRow icon={Briefcase} label="Category" value={t.category} />
               <InfoRow icon={Calendar} label="Due Date" value={`${formatDate(t.due)} (${relativeDue(t.due)})`} />
               <InfoRow icon={Users} label="Assignee" value={t.assignee || '—'} />
@@ -1130,7 +1136,7 @@ function InfoRow({ icon: Icon, label, value }) {
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-lilac/50 text-brand-magenta"><Icon size={14} /></span>
       <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="truncate font-semibold text-brand-ink">{value}</span>
+        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
       </div>
     </div>
   );

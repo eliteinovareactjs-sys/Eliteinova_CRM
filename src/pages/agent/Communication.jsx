@@ -1542,10 +1542,16 @@ function ConversationDrawer({
     'border-brand-lilac bg-brand-mist/40';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-      <div className="flex h-full w-full max-w-3xl bg-white shadow-panel">
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="contents">
+          <div className="sticky top-0 z-30 flex items-center justify-between border-b border-brand-lilac bg-white p-5 shadow-sm">
             <div className="min-w-0">
               <p className="font-mono text-[10px] uppercase tracking-wider text-brand-magenta">
                 Conversation
@@ -1589,8 +1595,8 @@ function ConversationDrawer({
                   </p>
                   <p className="text-sm font-bold text-brand-ink">{sla.label}</p>
                 </div>
-                <div className="hidden shrink-0 items-center gap-1 sm:flex">
-                  <span className="h-1.5 w-24 overflow-hidden rounded-full bg-brand-lilac">
+                <div className="hidden shrink-0 items-center gap-1 min-[420px]:flex">
+                  <span className="h-1.5 w-16 overflow-hidden rounded-full bg-brand-lilac">
                     <span
                       className={`block h-full rounded-full ${
                         sla.state === 'breached' ? 'bg-rose-500' :
@@ -1630,7 +1636,7 @@ function ConversationDrawer({
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="grid grid-cols-3 gap-2">
               {actions.map((a) => {
                 const Icon = a.icon;
                 const tones = {
@@ -1679,7 +1685,7 @@ function ConversationDrawer({
           </div>
         </div>
 
-        <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-brand-lilac bg-brand-mist/20 lg:block">
+        <aside className="border-t border-brand-lilac bg-brand-mist/20">
           <div className="p-5">
             <p className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-brand-magenta">
               <Sparkles size={11} /> Customer Context
@@ -1733,7 +1739,7 @@ function ConversationDrawer({
               <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-ink/40">
                 Lead Actions
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 <QuickLeadAction icon={Phone}         label="Call" />
                 <QuickLeadAction icon={MessageCircle} label="WhatsApp" />
                 <QuickLeadAction icon={MessageSquare} label="SMS" />
@@ -1765,7 +1771,7 @@ function TimelineEntry({ message, onMarkRead }) {
 
   return (
     <div className="relative flex items-start gap-3">
-      <span className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${
+      <span className={`relative z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${
         isNote ? 'bg-amber-100 text-amber-700' :
         isFailed ? 'bg-rose-100 text-rose-500' :
         isIncoming ? 'bg-violet-100 text-brand-purple' :
@@ -1808,7 +1814,7 @@ function TimelineEntry({ message, onMarkRead }) {
           </span>
           <span className="text-brand-ink/40">{formatDateTime(message.at)}</span>
         </div>
-        <p className="text-sm text-brand-ink/85">{message.body}</p>
+        <p className="break-words text-sm text-brand-ink/85">{message.body}</p>
 
         {message.attachments?.length > 0 && (
           <div className="mt-2 space-y-1">
