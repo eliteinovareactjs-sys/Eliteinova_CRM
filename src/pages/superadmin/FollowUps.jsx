@@ -62,6 +62,7 @@ export default function FollowUps() {
 
   /* ========== MODALS ========== */
   const [callingFollowUp, setCallingFollowUp] = useState(null);
+  const [viewingFollowUp, setViewingFollowUp] = useState(null);
   const [rescheduleFor, setRescheduleFor] = useState(null);
   const [viewingReport, setViewingReport] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -485,15 +486,13 @@ export default function FollowUps() {
               followUp={f}
               projectName={projectName}
               isSuperAdmin={isSuperAdmin}
+              onView={() => setViewingFollowUp(f)}
               onCall={() => handleCall(f)}
               onComplete={() => handleComplete(f.id)}
               onReschedule={() => handleReschedule(f)}
               onDelete={() => {
                 setConfirmDelete(f);
-                setMenuOpenId(null);
               }}
-              menuOpenId={menuOpenId}
-              setMenuOpenId={setMenuOpenId}
             />
           ))}
         </div>
@@ -528,6 +527,19 @@ export default function FollowUps() {
           onEnd={(duration, disposition) =>
             handleCallEnd(callingFollowUp, duration, disposition)
           }
+        />
+      )}
+
+      {viewingFollowUp && (
+        <FollowUpDetailDrawer
+          followUp={viewingFollowUp}
+          projectName={projectName}
+          isSuperAdmin={isSuperAdmin}
+          onClose={() => setViewingFollowUp(null)}
+          onCall={() => { setViewingFollowUp(null); handleCall(viewingFollowUp); }}
+          onComplete={() => { setViewingFollowUp(null); handleComplete(viewingFollowUp.id); }}
+          onReschedule={() => { setViewingFollowUp(null); handleReschedule(viewingFollowUp); }}
+          onDelete={() => { setViewingFollowUp(null); setConfirmDelete(viewingFollowUp); }}
         />
       )}
 
@@ -711,12 +723,11 @@ function FollowUpRow({
   followUp: f,
   projectName,
   isSuperAdmin,
+  onView,
   onCall,
   onComplete,
   onReschedule,
   onDelete,
-  menuOpenId,
-  setMenuOpenId,
 }) {
   return (
     <div
@@ -787,60 +798,40 @@ function FollowUpRow({
 
       <StatusBadge status={f.status} />
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <button
           onClick={onCall}
-          className="hidden h-8 items-center gap-1.5 rounded-lg bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100 sm:flex"
+          className="hidden h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100 sm:flex"
         >
           <Phone size={12} /> Call
         </button>
         <button
           onClick={onComplete}
           disabled={f.status === 'Completed'}
-          className={`hidden h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold transition-all sm:flex ${
+          className={`hidden h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-all sm:flex ${
             f.status === 'Completed'
-              ? 'cursor-not-allowed bg-gray-100 text-gray-400'
-              : 'bg-brand-lilac/50 text-brand-purple hover:bg-brand-lilac'
+              ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400'
+              : 'border-violet-200 bg-violet-50 text-brand-purple hover:bg-violet-100'
           }`}
         >
           <Check size={12} /> Done
         </button>
 
-        <div className="relative">
-          <button
-            onClick={() =>
-              setMenuOpenId(menuOpenId === f.id ? null : f.id)
-            }
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === f.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem icon={Phone} label="Call Now" onClick={onCall} />
-                <MenuItem
-                  icon={CheckCircle2}
-                  label="Mark Complete"
-                  onClick={onComplete}
-                />
-                <MenuItem
-                  icon={CalendarClock}
-                  label="Reschedule"
-                  onClick={onReschedule}
-                />
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem
-                  icon={Trash2}
-                  label="Delete"
-                  danger
-                  onClick={onDelete}
-                />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          onClick={onView}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          title="View details"
+        >
+          <Eye size={12} /> View
+        </button>
+
+        <button
+          onClick={onReschedule}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-purple to-brand-magenta px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
+          title="Edit / Reschedule"
+        >
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
@@ -1147,7 +1138,20 @@ function CallControl({ icon: Icon, label, active, onClick }) {
 function RescheduleModal({ followUp, onClose, onSave }) {
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(followUp.date || today);
-  const [time, setTime] = useState(followUp.time || '10:00');
+  const [time, setTime] = useState(() => {
+    // Convert 12-hour format (e.g. "10:00 AM") to 24-hour ("10:00") for the input
+    if (!followUp.time) return '10:00';
+    const t = followUp.time.trim().toUpperCase();
+    const isPM = t.includes('PM');
+    const isAM = t.includes('AM');
+    const cleanTime = t.replace(/(AM|PM)/g, '').trim();
+    const [hStr, mStr] = cleanTime.split(':');
+    let h = parseInt(hStr, 10);
+    const m = parseInt(mStr, 10) || 0;
+    if (isPM && h < 12) h += 12;
+    if (isAM && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  });
   const [notes, setNotes] = useState(followUp.notes || '');
   const [usePreset, setUsePreset] = useState(null);
   const [error, setError] = useState('');
@@ -1288,7 +1292,6 @@ function RescheduleModal({ followUp, onClose, onSave }) {
 
 /* ================= REPORT DRAWER ================= */
 function ReportDrawer({ followUps, summary, projectName, onClose }) {
-  /* Group by status */
   const byStatus = useMemo(() => {
     const map = {};
     ['Today', 'Upcoming', 'Overdue', 'Completed'].forEach((s) => {
@@ -1297,7 +1300,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
     return map;
   }, [followUps]);
 
-  /* Group by project */
   const byProject = useMemo(() => {
     const map = {};
     followUps.forEach((f) => {
@@ -1307,7 +1309,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [followUps, projectName]);
 
-  /* Group by agent */
   const byAgent = useMemo(() => {
     const map = {};
     followUps.forEach((f) => {
@@ -1367,7 +1368,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
         </div>
 
         <div className="space-y-5 p-5">
-          {/* Summary */}
           <div className="grid grid-cols-3 gap-3">
             <InfoBox label="Total" value={summary.total} color="purple" />
             <InfoBox label="Overdue" value={summary.overdue} color="rose" />
@@ -1378,7 +1378,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
             />
           </div>
 
-          {/* By Status */}
           <div className="card !p-4 space-y-3">
             <h4 className="font-display text-sm font-semibold text-brand-ink">
               By Status
@@ -1416,7 +1415,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
             </div>
           </div>
 
-          {/* By Project */}
           {byProject.length > 0 && (
             <div className="card !p-4 space-y-3">
               <h4 className="font-display text-sm font-semibold text-brand-ink">
@@ -1448,7 +1446,6 @@ function ReportDrawer({ followUps, summary, projectName, onClose }) {
             </div>
           )}
 
-          {/* By Agent */}
           {byAgent.length > 0 && (
             <div className="card !p-4 space-y-3">
               <h4 className="font-display text-sm font-semibold text-brand-ink">
@@ -1545,6 +1542,16 @@ function Toast({ message, type }) {
   );
 }
 
+/* ================= ROW HELPER ================= */
+function Row({ label, value }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-brand-lilac/60 pb-2 last:border-b-0 last:pb-0">
+      <span className="shrink-0 text-brand-ink/50">{label}</span>
+      <span className="truncate font-medium text-brand-ink">{value}</span>
+    </div>
+  );
+}
+
 /* ================= INFO HELPERS ================= */
 function InfoBox({ label, value, color = 'purple' }) {
   const colors = {
@@ -1559,6 +1566,115 @@ function InfoBox({ label, value, color = 'purple' }) {
         {label}
       </p>
       <p className="mt-1 truncate text-sm font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+/* ================= FOLLOW-UP DETAIL DRAWER ================= */
+function FollowUpDetailDrawer({
+  followUp: f,
+  projectName,
+  isSuperAdmin,
+  onClose,
+  onCall,
+  onComplete,
+  onReschedule,
+  onDelete,
+}) {
+  const isCompleted = f.status === 'Completed';
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-lilac bg-white p-5">
+          <div className="flex items-center gap-3">
+            <div className={`flex h-12 w-12 items-center justify-center rounded-xl text-white ${
+              f.status === 'Overdue' ? 'bg-gradient-to-br from-rose-500 to-rose-600'
+              : f.status === 'Completed' ? 'bg-gradient-to-br from-emerald-500 to-emerald-600'
+              : 'bg-gradient-to-br from-brand-purple to-brand-magenta'
+            }`}>
+              <Calendar size={22} />
+            </div>
+            <div>
+              <h3 className="font-display text-lg font-semibold text-brand-ink">
+                Follow-Up Details
+              </h3>
+              <p className="text-xs text-brand-ink/50">{f.leadName} · {f.mobile}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-5 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={f.status} />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-mist px-3 py-1.5 text-xs font-bold text-brand-ink/70">
+              <CalendarClock size={12} /> {f.date} at {f.time}
+            </span>
+          </div>
+
+          <div className="card !p-4 space-y-3">
+            <h4 className="font-display text-sm font-semibold text-brand-ink">Information</h4>
+            {isSuperAdmin && <Row label="Project" value={projectName(f.projectId)} />}
+            <Row label="Agent" value={f.agent} />
+            <Row label="Date" value={f.date} />
+            <Row label="Time" value={f.time} />
+            <Row label="Mobile" value={f.mobile} />
+          </div>
+
+          {f.notes && (
+            <div className="card !p-4">
+              <h4 className="flex items-center gap-2 font-display text-sm font-semibold text-brand-ink mb-2">
+                <MessageSquare size={14} className="text-brand-purple" /> Notes
+              </h4>
+              <p className="rounded-lg bg-brand-mist/40 p-3 text-xs text-brand-ink/80 italic">
+                "{f.notes}"
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={onCall}
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+            >
+              <Phone size={16} /> Call Now
+            </button>
+            <button
+              onClick={onComplete}
+              disabled={isCompleted}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all ${
+                isCompleted
+                  ? 'cursor-not-allowed bg-gray-100 text-gray-400'
+                  : 'bg-gradient-to-r from-brand-purple to-brand-magenta text-white shadow-card hover:brightness-110'
+              }`}
+            >
+              <CheckCircle2 size={16} /> {isCompleted ? 'Completed' : 'Mark Complete'}
+            </button>
+          </div>
+
+          <button
+            onClick={onReschedule}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-brand-lilac bg-white py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/50"
+          >
+            <CalendarClock size={16} /> Reschedule
+          </button>
+
+          <div className="border-t border-brand-lilac/60 pt-4">
+            <button
+              onClick={onDelete}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-sm font-semibold text-rose-500 hover:bg-rose-100"
+            >
+              <Trash2 size={16} /> Delete Follow-Up
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

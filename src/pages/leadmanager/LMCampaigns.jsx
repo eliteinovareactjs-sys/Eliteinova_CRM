@@ -5,7 +5,7 @@ import {
   CheckCircle2, AlertCircle, Building2, Eye, Phone, PhoneCall, PhoneIncoming,
   Mail, Globe, Megaphone, Target, MessageSquare, Briefcase, Users, MapPin,
   Calendar, Layers, User, Flag, Clock, Zap, Trophy, Archive, Grid3x3, List,
-  UserPlus, Activity, ThumbsUp, CalendarClock, Percent, Inbox,
+  UserPlus, Activity, ThumbsUp, CalendarClock, Percent, Inbox, Pencil,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -88,7 +88,7 @@ const METRIC_TONES = {
 };
 
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_minmax(0,1.9fr)_100px_80px]';
+  'grid items-center gap-4 grid-cols-[20px_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_110px_150px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -204,6 +204,7 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
   const [selected, setSelected] = useState(() => new Set());
   const [bulkAgent, setBulkAgent] = useState('');
   const [viewingId, setViewingId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -212,6 +213,7 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
     setLeads(seedLeads(activeWebsiteId));
     setSelected(new Set());
     setViewingId(null);
+    setEditingId(null);
     setCampaignFilter('all');
     setPage(1);
   }, [activeWebsiteId]);
@@ -366,6 +368,13 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
   const filtersActive = search || campaignFilter !== 'all' || sourceFilter !== 'all' || agentFilter !== 'all';
 
   const viewingLead = viewingId ? leads.find((l) => l.id === viewingId) : null;
+  const editingLead = editingId ? leads.find((l) => l.id === editingId) : null;
+
+  const handleSaveLead = (updates) => {
+    updateLead(editingId, updates);
+    setEditingId(null);
+    showToast(`${updates.name} updated successfully`);
+  };
 
   return (
     <div className="relative min-h-screen bg-gradient-to-b from-[#FDF8FE] via-white to-[#FBF3FF]">
@@ -553,7 +562,7 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {pageRows.map((l) => (
-                  <LeadCard key={l.id} lead={l} onView={() => setViewingId(l.id)} />
+                  <LeadCard key={l.id} lead={l} onView={() => setViewingId(l.id)} onEdit={() => setEditingId(l.id)} />
                 ))}
               </div>
             ) : (
@@ -569,7 +578,6 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
                   <span>Lead</span>
                   <span>Campaign</span>
                   <span>Agent</span>
-                  <span>Call → Conversion</span>
                   <span>Status</span>
                   <span className="text-right">Actions</span>
                 </div>
@@ -578,11 +586,10 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
                   <LeadRow
                     key={l.id}
                     lead={l}
-                    agents={agents}
                     selected={selected}
                     onToggle={toggleRow}
-                    onAgentChange={(v) => handleAgentChange(l, v)}
                     onView={() => setViewingId(l.id)}
+                    onEdit={() => setEditingId(l.id)}
                   />
                 ))}
               </div>
@@ -644,41 +651,24 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
           />
         )}
 
+        {editingLead && (
+          <EditLeadModal
+            lead={editingLead}
+            agents={agents}
+            onClose={() => setEditingId(null)}
+            onSave={handleSaveLead}
+          />
+        )}
+
         {toast && <Toast message={toast.msg} type={toast.type} />}
       </div>
     </div>
   );
 }
-
-/* ═══════════════════════════════════════════════════════════════
-   JOURNEY MINI-METRICS (per lead)
-   ═══════════════════════════════════════════════════════════════ */
-function JourneyChips({ lead: l }) {
-  const items = [
-    { icon: PhoneCall,     value: l.callsCompleted,       on: l.callsCompleted > 0, title: 'Calls completed', tone: 'text-sky-600' },
-    { icon: PhoneIncoming, value: l.connectedCalls,       on: l.connectedCalls > 0, title: 'Connected calls', tone: 'text-indigo-600' },
-    { icon: ThumbsUp,      value: isInterested(l) ? '✓' : '—', on: isInterested(l), title: 'Interested', tone: 'text-brand-purple' },
-    { icon: CalendarClock, value: l.followUpCount || (l.pipelineStage === 'followup' ? 1 : 0), on: hasFollowUp(l), title: 'Follow-ups', tone: 'text-amber-600' },
-    { icon: Trophy,        value: isConverted(l) ? '✓' : '—', on: isConverted(l), title: 'Converted', tone: 'text-emerald-600' },
-  ];
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {items.map((it) => {
-        const Icon = it.icon;
-        return (
-          <span key={it.title} title={it.title} className={`inline-flex items-center gap-1 text-[11px] font-bold tabular-nums ${it.on ? it.tone : 'text-brand-ink/25'}`}>
-            <Icon size={12} /> {it.value}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ═══════════════════════════════════════════════════════════════
    LEAD CARD (GRID)
    ═══════════════════════════════════════════════════════════════ */
-function LeadCard({ lead: l, onView }) {
+function LeadCard({ lead: l, onView, onEdit }) {
   const st = CAMPAIGN_STATUSES[campaignStatus(l)];
   const ch = channelOf(l);
   const ChIcon = ch.icon;
@@ -710,14 +700,14 @@ function LeadCard({ lead: l, onView }) {
           <InfoLine icon={UserPlus} label="Agent"  value={isAssigned(l) ? l.assignedAgent : 'Unassigned'} />
         </div>
 
-        <div className="mt-3 rounded-xl border border-brand-lilac/60 bg-brand-mist/40 px-3 py-2.5">
-          <p className="mb-1.5 font-mono text-[9px] uppercase tracking-wider text-brand-ink/50">Call → Conversion</p>
-          <JourneyChips lead={l} />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onView} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:text-brand-magenta" title="View details">
+            <Eye size={12} /> View
+          </button>
+          <button type="button" onClick={onEdit} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit lead">
+            <Pencil size={12} /> Edit
+          </button>
         </div>
-
-        <button type="button" onClick={onView} className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110" title="View details">
-          <Eye size={12} /> View Details
-        </button>
       </div>
     </div>
   );
@@ -736,7 +726,7 @@ function InfoLine({ icon: Icon, label, value }) {
 /* ═══════════════════════════════════════════════════════════════
    LEAD ROW (LIST)
    ═══════════════════════════════════════════════════════════════ */
-function LeadRow({ lead: l, agents, selected, onToggle, onAgentChange, onView }) {
+function LeadRow({ lead: l, selected, onToggle, onView, onEdit }) {
   const st = CAMPAIGN_STATUSES[campaignStatus(l)];
   const ch = channelOf(l);
   const ChIcon = ch.icon;
@@ -771,21 +761,9 @@ function LeadRow({ lead: l, agents, selected, onToggle, onAgentChange, onView })
         </p>
       </div>
 
-      <div>
-        <select
-          value={isAssigned(l) ? l.assignedAgent : ''}
-          onChange={(e) => onAgentChange(e.target.value)}
-          aria-label={`Assign ${l.name} to agent`}
-          className="w-full rounded-full border border-brand-lilac bg-white px-2.5 py-1.5 text-[11px] font-semibold text-brand-ink focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20"
-        >
-          <option value="">Unassigned</option>
-          {agents.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
-        </select>
-      </div>
-
-      <div className="min-w-0">
-        <JourneyChips lead={l} />
-      </div>
+      <p className="truncate font-semibold text-brand-ink/80">
+        {isAssigned(l) ? l.assignedAgent : 'Unassigned'}
+      </p>
 
       <div>
         <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[st.tone]}`}>
@@ -793,9 +771,12 @@ function LeadRow({ lead: l, agents, selected, onToggle, onAgentChange, onView })
         </span>
       </div>
 
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-1.5">
         <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
           <Eye size={12} /> View
+        </button>
+        <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit lead">
+          <Pencil size={12} /> Edit
         </button>
       </div>
     </div>
@@ -930,24 +911,12 @@ function LeadDetailDrawer({ lead: l, agents, onClose, onAgentChange, onLogCall, 
                   <Trophy size={12} /> Mark Converted
                 </button>
               </div>
-
-              <label className="block">
-                <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">Assigned agent</span>
-                <select
-                  value={isAssigned(l) ? l.assignedAgent : ''}
-                  onChange={(e) => onAgentChange(e.target.value)}
-                  className="w-full rounded-xl border border-brand-lilac bg-white px-3 py-2.5 text-sm text-brand-ink focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20"
-                >
-                  <option value="">Unassigned</option>
-                  {agents.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
-                </select>
-              </label>
             </div>
           </div>
 
           {l.notes && (
             <div className="card !p-5">
-              <DrawerHeading icon={MessageSquare} title="Notes" />
+              <DrawerHeading icon={MessageSquare} title="Message" />
               <p className="mt-3 whitespace-pre-line rounded-xl border border-brand-lilac/60 bg-brand-mist/40 p-3 text-sm text-brand-ink/80">{l.notes}</p>
             </div>
           )}
@@ -1091,3 +1060,119 @@ const Toast = memo(function Toast({ message, type }) {
     </div>
   );
 });
+
+/* ═══════════════════════════════════════════════════════════════
+   EDIT LEAD MODAL
+   ═══════════════════════════════════════════════════════════════ */
+function EditLeadModal({ lead, agents, onClose, onSave }) {
+  useLockBodyScroll();
+  const [form, setForm] = useState({
+    name: lead.name || '',
+    phone: String(leadPhone(lead)),
+    email: leadEmail(lead),
+    city: lead.city || '',
+    campaign: lead.campaign || '',
+    leadSource: lead.leadSource || 'Manual Entry',
+    project: lead.project || '',
+    priority: priorityMeta(lead.priority).value,
+    assignedAgent: isAssigned(lead) ? lead.assignedAgent : '',
+    pipelineStage: lead.pipelineStage,
+    notes: lead.notes || '',
+  });
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const set = (key) => (e) => { setError(''); setForm((f) => ({ ...f, [key]: e.target.value })); };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim();
+    if (!name) return setError('Name is required');
+    if (!phone && !email) return setError('Add a phone number or an email');
+    if (phone && phone.replace(/\D/g, '').length < 7) return setError('Enter a valid phone number');
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) return setError('Enter a valid email address');
+    onSave({ ...form, name, phone, email, assignedAgent: form.assignedAgent || 'Unassigned', notes: form.notes.trim() });
+  };
+
+  const inputCls = 'w-full rounded-xl border border-brand-lilac bg-white px-3 py-2.5 text-sm text-brand-ink focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20';
+  const labelCls = 'mb-1 block font-mono text-[10px] uppercase tracking-wider text-brand-ink/50';
+  const sourceOptions = Array.from(new Set([...Object.keys(SOURCE_ICONS), form.leadSource]));
+
+  const textField = (key, label, type = 'text') => (
+    <label className="block">
+      <span className={labelCls}>{label}</span>
+      <input type={type} value={form[key]} onChange={set(key)} className={inputCls} />
+    </label>
+  );
+
+  const selectField = (key, label, options) => (
+    <label className="block">
+      <span className={labelCls}>{label}</span>
+      <select value={form[key]} onChange={set(key)} className={inputCls}>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </label>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit lead">
+      <div className="absolute inset-0 bg-brand-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <form noValidate onSubmit={submit} className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-brand-lilac bg-white shadow-panel">
+        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-magenta to-brand-purple" />
+        <div className="flex items-center justify-between border-b border-brand-lilac/70 px-5 py-4">
+          <h2 className="font-display text-[15px] font-bold text-brand-ink">Edit Lead</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-brand-ink/50 hover:bg-brand-lilac/50">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="max-h-[70vh] overflow-y-auto overscroll-contain p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {textField('name', 'Name *')}
+            {textField('phone', 'Phone', 'tel')}
+            {textField('email', 'Email', 'email')}
+            {textField('city', 'City')}
+            {textField('campaign', 'Campaign')}
+            {selectField('leadSource', 'Source', sourceOptions.map((s) => [s, s]))}
+            {textField('project', 'Project')}
+            {selectField('priority', 'Priority', PRIORITIES.map((p) => [p.value, p.label]))}
+            {selectField('assignedAgent', 'Assigned agent', [['', 'Unassigned'], ...agents.map((a) => [a.name, a.name])])}
+            {selectField('pipelineStage', 'Stage', KNOWN_STAGES.map((s) => [s, STAGE_NAMES[s] || s]))}
+          </div>
+          <label className="mt-4 block">
+            <span className={labelCls}>Message</span>
+            <textarea rows={4} value={form.notes} onChange={set('notes')} placeholder="Write a message or note about this lead…" className={`${inputCls} resize-none`} />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brand-lilac/70 bg-brand-mist/40 px-5 py-3">
+          {error && (
+            <p role="alert" className="mr-auto flex items-center gap-1.5 text-xs font-semibold text-rose-600">
+              <AlertCircle size={13} /> {error}
+            </p>
+          )}
+          <button type="button" onClick={onClose} className="rounded-full border border-brand-lilac bg-white px-4 py-2 text-xs font-semibold text-brand-ink/70">
+            Cancel
+          </button>
+          <button type="submit" className="rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-5 py-2 text-xs font-semibold text-white">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const STAGE_NAMES = {
+  new: 'New', contacted: 'Contacted', interested: 'Interested', followup: 'Follow-Up',
+  qualified: 'Qualified', conversion: 'Conversion', customer: 'Customer',
+  noanswer: 'No Answer', busy: 'Busy', notinterested: 'Not Interested',
+  invalid: 'Invalid', lost: 'Lost', closed: 'Closed',
+};

@@ -2,7 +2,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import {
   Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, PhoneCall,
-  Clock, User, Mic, MicOff, Play, Pause, X, Search,
+  Clock, User, Mic, MicOff, Play, Pause, X, Search, Eye,
   ChevronDown, ChevronRight,
   Volume2, VolumeX, PauseCircle, PlayCircle,
   ArrowRightLeft, PhoneOff, FileAudio, Download, Calendar,
@@ -908,33 +908,36 @@ function CallRow({ call, missedMode, onView, onCall, onSchedule }) {
         <p className="truncate text-xs text-brand-ink/50">{mobile}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-20 shrink-0 text-xs lg:block">
         <p className="flex items-center gap-1 text-brand-ink/40">
           <Clock size={10} /> Duration
         </p>
         <p className="font-mono font-semibold text-brand-ink/70">{call.duration || '—'}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      <div className="hidden w-28 shrink-0 text-xs md:block">
         <p className="flex items-center gap-1 text-brand-ink/40">
           <Tag size={10} /> Outcome
         </p>
-        <p className="font-semibold text-brand-ink/70">{call.outcome || '—'}</p>
+        <p className="truncate font-semibold text-brand-ink/70" title={call.outcome}>{call.outcome || '—'}</p>
       </div>
 
       <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${
+        className={`inline-flex h-7 w-24 shrink-0 items-center justify-center rounded-full text-[10px] font-bold capitalize ${
           STATUS_STYLES[status] || STATUS_STYLES.failed
         }`}
       >
         {status}
       </span>
 
-      {(call.recording || call.recordingUrl) && (
-        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-          🎧 Rec
-        </span>
-      )}
+      {/* Fixed slot keeps columns aligned with or without a recording */}
+      <div className="hidden w-14 shrink-0 justify-center sm:flex">
+        {(call.recording || call.recordingUrl) && (
+          <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+            🎧 Rec
+          </span>
+        )}
+      </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
         {missedMode && (
@@ -947,11 +950,12 @@ function CallRow({ call, missedMode, onView, onCall, onSchedule }) {
           </button>
         )}
         <button
+          type="button"
           onClick={onView}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
           title="View details"
         >
-          <User size={13} />
+          <Eye size={12} /> View
         </button>
         <button
           onClick={onCall}

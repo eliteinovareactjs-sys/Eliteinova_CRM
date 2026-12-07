@@ -6,7 +6,7 @@ import {
   Flame, PhoneCall, Phone, ListChecks, RotateCcw, Ban,
   List, Grid3x3, Trash2, Zap, ArrowRight, MessageCircle, Mail,
   MessageSquare, ExternalLink, History, Target, Building2, MapPin,
-  IndianRupee, Layers, Sparkles, Timer, ChevronRight, CircleDot,
+  IndianRupee, Layers, Sparkles, Timer, ChevronRight, CircleDot, Pencil,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -298,15 +298,19 @@ export default function Reminders() {
   const updateReminder = (id, patch) =>
     setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
-  const handleComplete = (r, outcome, note) => {
+  const handleEditSave = (r, { status, date, time, priority, outcome, notes }) => {
+    const done = status === 'completed';
     updateReminder(r.id, {
-      status: 'completed',
-      completedAt: new Date().toISOString(),
-      completionOutcome: outcome,
-      notes: note ? (r.notes ? `${r.notes}\n${note}` : note) : r.notes,
+      date,
+      time,
+      priority,
+      notes,
+      status: done ? 'completed' : date > ymd(new Date()) ? 'upcoming' : 'today',
+      completedAt: done ? r.completedAt || new Date().toISOString() : null,
+      completionOutcome: done ? outcome : null,
     });
     setShowComplete(null);
-    showToast(`Completed · ${r.title}`);
+    showToast(`Updated · ${r.title}`);
   };
 
   const handleSnooze = (r, minutes) => {
@@ -643,10 +647,10 @@ export default function Reminders() {
         )}
 
         {showComplete && (
-          <CompleteModal
+          <EditReminderModal
             reminder={showComplete}
             onClose={() => setShowComplete(null)}
-            onSave={handleComplete}
+            onSave={handleEditSave}
           />
         )}
 
@@ -768,7 +772,7 @@ function NextUpCard({ reminder, onCall, onComplete, onSnooze, onView }) {
             onClick={onComplete}
             className="flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-4 text-xs font-bold text-white shadow-card hover:brightness-110"
           >
-            <CheckCircle2 size={13} /> Done
+            <Pencil size={13} /> Edit
           </button>
         </div>
       </div>
@@ -838,7 +842,7 @@ function ReminderRow({
         </p>
       </div>
 
-      <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${timingStyle}`}>
+      <span className={`inline-flex h-7 w-32 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[10px] font-bold ${timingStyle}`}>
         {timing.state === 'overdue' && <AlertCircle size={9} />}
         {timing.state === 'due-now' && <Zap size={9} />}
         {timing.state === 'completed' && <CheckCircle2 size={9} />}
@@ -846,40 +850,28 @@ function ReminderRow({
         {timing.label}
       </span>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        {!isDone && (
-          <>
-            {canCall && (
-              <button
-                onClick={onCall}
-                className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 px-3 text-[11px] font-semibold text-white shadow-card transition-transform hover:scale-105"
-                title="Call now"
-              >
-                <Phone size={12} /> Call
-              </button>
-            )}
-            <button
-              onClick={onComplete}
-              className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-br from-brand-magenta to-brand-purple px-3 text-[11px] font-semibold text-white shadow-card transition-transform hover:scale-105"
-              title="Mark complete"
-            >
-              <CheckCircle2 size={12} /> Done
-            </button>
-            {timing.state === 'overdue' && (
-              <button
-                onClick={onReschedule}
-                className="hidden h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta sm:flex"
-                title="Reschedule"
-              >
-                <RotateCcw size={12} />
-              </button>
-            )}
-          </>
+      <div className="grid shrink-0 grid-cols-[repeat(3,5rem)] gap-1.5">
+        {!isDone && canCall ? (
+          <button
+            onClick={onCall}
+            className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 text-[11px] font-semibold text-white shadow-card hover:brightness-110"
+            title="Call now"
+          >
+            <Phone size={12} /> Call
+          </button>
+        ) : (
+          <span aria-hidden="true" />
         )}
-
+        <button
+          onClick={onComplete}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-brand-magenta to-brand-purple text-[11px] font-semibold text-white shadow-card hover:brightness-110"
+          title="Edit status"
+        >
+          <Pencil size={12} /> Edit
+        </button>
         <button
           onClick={onView}
-          className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
           title="View details"
         >
           <User size={12} /> View
@@ -966,35 +958,29 @@ function ReminderCard({
           {r.customer} · {r.mobile}
         </p>
 
-        {!isDone ? (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {canCall ? (
-              <button
-                onClick={onCall}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2 text-xs font-semibold text-white shadow-card hover:brightness-110"
-              >
-                <Phone size={12} /> Call
-              </button>
-            ) : (
-              <button
-                onClick={onSnooze}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 py-2 text-xs font-semibold text-amber-600 hover:bg-amber-100"
-              >
-                <Clock size={12} /> Snooze
-              </button>
-            )}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {!isDone && (canCall ? (
             <button
-              onClick={onComplete}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2 text-xs font-semibold text-white shadow-card hover:brightness-110"
+              onClick={onCall}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2 text-xs font-semibold text-white shadow-card hover:brightness-110"
             >
-              <CheckCircle2 size={12} /> Done
+              <Phone size={12} /> Call
             </button>
-          </div>
-        ) : (
-          <div className="mt-4 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 py-2 text-xs font-semibold text-emerald-600 ring-1 ring-emerald-200">
-            <CheckCircle2 size={12} /> Completed
-          </div>
-        )}
+          ) : (
+            <button
+              onClick={onSnooze}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 py-2 text-xs font-semibold text-amber-600 hover:bg-amber-100"
+            >
+              <Clock size={12} /> Snooze
+            </button>
+          ))}
+          <button
+            onClick={onComplete}
+            className={`flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2 text-xs font-semibold text-white shadow-card hover:brightness-110 ${isDone ? 'col-span-2' : ''}`}
+          >
+            <Pencil size={12} /> Edit
+          </button>
+        </div>
 
         <button
           onClick={onView}
@@ -1148,7 +1134,7 @@ function ReminderDrawer({ reminder, onClose, onComplete, onSnooze, onCall, onNot
                     !canCall ? 'col-span-2' : ''
                   }`}
                 >
-                  <CheckCircle2 size={16} /> Complete
+                  <Pencil size={16} /> Edit Status
                 </button>
               </div>
 
@@ -1401,113 +1387,6 @@ function SnoozeModal({ reminder, onClose, onSave }) {
               <ChevronRight size={14} className="text-brand-ink/30" />
             </button>
           ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ================================================================
-   COMPLETE MODAL
-   ================================================================ */
-function CompleteModal({ reminder, onClose, onSave }) {
-  useLockBodyScroll();
-  const [outcome, setOutcome] = useState('Customer contacted');
-  const [note, setNote] = useState('');
-  const [scheduleNext, setScheduleNext] = useState(false);
-  const [nextDate, setNextDate] = useState(() => ymd(new Date(Date.now() + 86400000)));
-  const [nextTime, setNextTime] = useState('10:00');
-
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-panel">
-        <div className="mb-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
-              <CheckCircle2 size={18} />
-            </div>
-            <div>
-              <h3 className="font-display text-lg font-semibold text-brand-ink">Complete Reminder</h3>
-              <p className="text-xs text-brand-ink/50">{reminder.title}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">What happened?</label>
-            <div className="grid grid-cols-2 gap-2">
-              {OUTCOME_OPTIONS.map((o) => (
-                <button
-                  key={o}
-                  onClick={() => setOutcome(o)}
-                  className={`rounded-lg border px-2.5 py-2 text-[11px] font-semibold transition-all ${
-                    outcome === o
-                      ? 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta'
-                      : 'border-brand-lilac bg-white text-brand-ink/70 hover:bg-brand-lilac/30'
-                  }`}
-                >
-                  {o}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Notes (optional)</label>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              placeholder="Additional context..."
-              className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
-            />
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-brand-ink/70">
-            <input
-              type="checkbox"
-              checked={scheduleNext}
-              onChange={(e) => setScheduleNext(e.target.checked)}
-              className="h-4 w-4 rounded border-brand-lilac accent-brand-magenta"
-            />
-            Schedule next follow-up
-          </label>
-
-          {scheduleNext && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-brand-lilac bg-brand-mist/40 p-3">
-              <input
-                type="date"
-                value={nextDate}
-                onChange={(e) => setNextDate(e.target.value)}
-                className="w-full rounded-lg border border-brand-lilac bg-white px-3 py-2 text-xs outline-none focus:border-brand-magenta"
-              />
-              <input
-                type="time"
-                value={nextTime}
-                onChange={(e) => setNextTime(e.target.value)}
-                className="w-full rounded-lg border border-brand-lilac bg-white px-3 py-2 text-xs outline-none focus:border-brand-magenta"
-              />
-            </div>
-          )}
-
-          <div className="flex gap-2 pt-2">
-            <button
-              onClick={onClose}
-              className="flex-1 rounded-xl border border-brand-lilac py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/40"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => onSave(reminder, outcome, note)}
-              className="flex-1 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
-            >
-              Complete
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -1816,6 +1695,91 @@ function Toast({ message, type }) {
         {type === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
         {message}
       </div>
+    </div>
+  );
+}
+
+/* ================================================================
+   EDIT REMINDER MODAL
+   ================================================================ */
+function EditReminderModal({ reminder, onClose, onSave }) {
+  useLockBodyScroll();
+  const [form, setForm] = useState({
+    status: reminder.status === 'completed' ? 'completed' : 'pending',
+    date: reminder.date,
+    time: reminder.time,
+    priority: reminder.priority,
+    outcome: reminder.completionOutcome || OUTCOME_OPTIONS[0],
+    notes: reminder.notes || '',
+  });
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const inputCls = 'w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15';
+  const labelCls = 'mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-ink/50';
+
+  const submit = (e) => {
+    e.preventDefault();
+    onSave(reminder, form);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
+      <form onSubmit={submit} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-panel">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-semibold text-brand-ink">Edit Reminder</h3>
+            <p className="truncate text-xs text-brand-ink/50">{reminder.title}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <label className="col-span-2 block">
+            <span className={labelCls}>Status</span>
+            <select value={form.status} onChange={set('status')} className={inputCls}>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+            </select>
+          </label>
+          {form.status === 'completed' && (
+            <label className="col-span-2 block">
+              <span className={labelCls}>Outcome</span>
+              <select value={form.outcome} onChange={set('outcome')} className={inputCls}>
+                {OUTCOME_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="block">
+            <span className={labelCls}>Date</span>
+            <input type="date" required value={form.date} onChange={set('date')} className={inputCls} />
+          </label>
+          <label className="block">
+            <span className={labelCls}>Time</span>
+            <input type="time" required value={form.time} onChange={set('time')} className={inputCls} />
+          </label>
+          <label className="col-span-2 block">
+            <span className={labelCls}>Priority</span>
+            <select value={form.priority} onChange={set('priority')} className={inputCls}>
+              {Object.keys(PRIORITY_STYLES).map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </label>
+          <label className="col-span-2 block">
+            <span className={labelCls}>Notes</span>
+            <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${inputCls} resize-none`} />
+          </label>
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-xl border border-brand-lilac bg-white px-4 py-2.5 text-sm font-semibold text-brand-ink">
+            Cancel
+          </button>
+          <button type="submit" className="rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple px-5 py-2.5 text-sm font-semibold text-white shadow-card">
+            Save
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

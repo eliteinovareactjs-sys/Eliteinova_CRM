@@ -8,7 +8,7 @@ import {
   MoreVertical, Trash2, Target, TrendingUp, TrendingDown, Percent,
   Award, BarChart3, FileText, UserPlus, Grid3x3, List, MicOff, Volume2,
   VolumeX, PauseCircle, PlayCircle, PhoneOff, CheckCircle2, FileUp,
-  StickyNote,
+  StickyNote, Pencil, 
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -76,6 +76,7 @@ export default function Leads() {
 
   /* ========== DRAWERS / MODALS ========== */
   const [selected, setSelected] = useState(null);
+  const [editingLead, setEditingLead] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   /* ========== CALL & FOLLOW-UP STATE ========== */
@@ -211,6 +212,18 @@ export default function Leads() {
   const duplicateCount = duplicatesMap.size;
 
   /* ========== ACTIONS ========== */
+    const handleUpdateLead = (leadId, updatedData) => {
+    setAllLeads((prev) =>
+      prev.map((l) =>
+        l.id === leadId
+          ? { ...l, ...updatedData }
+          : l
+      )
+    );
+    setEditingLead(null);
+    showToast('Lead updated successfully');
+  };
+
   const handleAssignLead = (leadId, agentId) => {
     setAllLeads((prev) =>
       prev.map((l) =>
@@ -762,6 +775,7 @@ export default function Leads() {
                     isSelected={selectedIds.has(lead.id)}
                     onToggleSelect={() => handleToggleSelect(lead.id)}
                     onView={() => setSelected(lead)}
+                    onEdit={() => setEditingLead(lead)}
                     onCall={() => handleCallNow(lead)}
                     onFollowUp={() => handleSetFollowUp(lead)}
                     menuOpenId={menuOpenId}
@@ -783,6 +797,17 @@ export default function Leads() {
       )}
 
       {/* ================= DRAWERS / MODALS ================= */}
+      {editingLead && (
+        <EditLeadModal
+          lead={editingLead}
+          agents={agents}
+          websites={WEBSITES}
+          isSuperAdmin={isSuperAdmin}
+          onClose={() => setEditingLead(null)}
+          onSave={(data) => handleUpdateLead(editingLead.id, data)}
+        />
+      )}
+
       {selected && (
         <LeadDrawer
           lead={selected}
@@ -964,7 +989,7 @@ function DropdownFilter({ label, icon: Icon, value, options, displayOptions, ope
 /* ================= LEAD ITEM ================= */
 function LeadItem({
   lead, viewMode, isSuperAdmin, websiteName, agentName, isDuplicate, isSelected,
-  onToggleSelect, onView, onCall, onFollowUp, menuOpenId, setMenuOpenId,
+  onToggleSelect, onView, onEdit, onCall, onFollowUp, menuOpenId, setMenuOpenId,
   onAssignClick, onDelete,
 }) {
   if (viewMode === 'grid') {
@@ -1026,15 +1051,12 @@ function LeadItem({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <button onClick={onView} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple">
               <Eye size={12} /> View
             </button>
-            <button onClick={onCall} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2 text-xs font-semibold text-white shadow-card hover:brightness-110">
-              <Phone size={12} /> Call
-            </button>
-            <button onClick={onFollowUp} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-purple to-brand-magenta py-2 text-xs font-semibold text-white shadow-card hover:brightness-110">
-              <Calendar size={12} /> Follow
+            <button onClick={onEdit} className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-purple to-brand-magenta py-2 text-xs font-semibold text-white shadow-card hover:brightness-110">
+              <Pencil size={12} /> Edit
             </button>
           </div>
         </div>
@@ -1045,7 +1067,7 @@ function LeadItem({
   /* ===== LIST VIEW ===== */
   return (
     <div
-      className={`group relative flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border-2 bg-white px-3 py-3 transition-all hover:shadow-md sm:flex-nowrap sm:gap-4 sm:px-4 ${
+      className={`group relative flex flex-wrap items-center gap-4 overflow-visible rounded-xl border-2 bg-white px-4 py-3 transition-all hover:shadow-md sm:flex-nowrap ${
         isDuplicate ? 'border-amber-200 hover:border-amber-300' : 'border-brand-lilac/70 hover:border-brand-purple/40'
       }`}
     >
@@ -1056,11 +1078,12 @@ function LeadItem({
         className="h-4 w-4 shrink-0 rounded border-brand-lilac text-brand-purple focus:ring-brand-purple/30"
       />
 
-      <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-xs font-bold text-white shadow-sm sm:flex">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-purple to-brand-magenta text-xs font-bold text-white shadow-sm">
         {lead.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
       </span>
 
-      <div className="min-w-0 flex-1">
+      {/* Customer Info - Fixed Width */}
+      <div className="w-[180px] shrink-0 min-w-0">
         <div className="flex items-center gap-1.5">
           <button onClick={onView} className="truncate text-sm font-semibold text-brand-ink hover:text-brand-purple">
             {lead.name}
@@ -1074,79 +1097,49 @@ function LeadItem({
         <p className="truncate text-xs text-brand-ink/50">{lead.mobile}</p>
       </div>
 
+      {/* Project - Fixed Width */}
       {isSuperAdmin && (
-        <div className="hidden shrink-0 text-xs md:block">
+        <div className="hidden w-[120px] shrink-0 text-xs md:block min-w-0">
           <p className="flex items-center gap-1 text-brand-ink/40"><Building2 size={10} /> Project</p>
-          <p className="font-semibold text-brand-ink/70">{websiteName(lead.websiteId)}</p>
+          <p className="truncate font-semibold text-brand-ink/70">{websiteName(lead.websiteId)}</p>
         </div>
       )}
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      {/* Source - Fixed Width */}
+      <div className="hidden w-[100px] shrink-0 text-xs lg:block min-w-0">
         <p className="flex items-center gap-1 text-brand-ink/40"><Tag size={10} /> Source</p>
-        <p className="font-semibold text-brand-ink/70">{lead.leadSource}</p>
+        <p className="truncate font-semibold text-brand-ink/70">{lead.leadSource}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      {/* Agent - Fixed Width */}
+      <div className="hidden w-[110px] shrink-0 text-xs md:block min-w-0">
         <p className="flex items-center gap-1 text-brand-ink/40"><UserIcon size={10} /> Agent</p>
-        <p className="font-semibold text-brand-ink/70">{lead.assignedAgent || 'Unassigned'}</p>
+        <p className="truncate font-semibold text-brand-ink/70">{lead.assignedAgent || 'Unassigned'}</p>
       </div>
 
-      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_STYLES[lead.status] || 'bg-slate-100 text-slate-500'}`}>
-        {lead.status}
-      </span>
+      {/* Status Badge - Centered Fixed Width */}
+      <div className="w-[90px] shrink-0 flex justify-center">
+        <span className={`inline-flex w-[80px] items-center justify-center rounded-full px-2.5 py-1 text-[10px] font-bold ${STATUS_STYLES[lead.status] || 'bg-slate-100 text-slate-500'}`}>
+          {lead.status}
+        </span>
+      </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          onClick={onCall}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 transition-all hover:bg-emerald-100 sm:flex"
-          title="Call"
-        >
-          <Phone size={13} />
-        </button>
-        <button
-          onClick={onFollowUp}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-600 transition-all hover:bg-amber-100 sm:flex"
-          title="Set Follow-up"
-        >
-          <Calendar size={13} />
-        </button>
+      {/* Actions - Right Aligned Fixed Width */}
+      <div className="ml-auto flex w-[160px] shrink-0 items-center justify-end gap-1.5">
         <button
           onClick={onView}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple sm:flex"
-          title="View"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          title="View Details"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
-
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpenId(menuOpenId === lead.id ? null : lead.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === lead.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem icon={Eye} label="View Details" onClick={onView} />
-                <MenuItem icon={UserCheck} label="Assign to Agent" onClick={onAssignClick} />
-                <MenuItem icon={Phone} label="Call Lead" onClick={onCall} />
-                <MenuItem icon={Calendar} label="Set Follow-up" onClick={onFollowUp} />
-                <MenuItem
-                  icon={MessageCircle}
-                  label="WhatsApp"
-                  onClick={() => {
-                    window.open(`https://wa.me/91${lead.mobile}`, '_blank');
-                    setMenuOpenId(null);
-                  }}
-                />
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem icon={Trash2} label="Delete" danger onClick={onDelete} />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          onClick={onEdit}
+          className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-purple to-brand-magenta px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
+          title="Edit Lead"
+        >
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
@@ -1922,6 +1915,179 @@ function Row({ label, value }) {
     <div className="flex items-center justify-between gap-2 border-b border-brand-lilac/60 pb-2">
       <span className="shrink-0 text-brand-ink/50">{label}</span>
       <span className="truncate font-medium text-brand-ink">{value}</span>
+    </div>
+  );
+}
+
+/* ================= EDIT LEAD MODAL ================= */
+function EditLeadModal({ lead, agents, websites, isSuperAdmin, onClose, onSave }) {
+  const [form, setForm] = useState({
+    name: lead.name || '',
+    mobile: lead.mobile || '',
+    email: lead.email || '',
+    websiteId: lead.websiteId || '',
+    leadSource: lead.leadSource || 'Website',
+    category: lead.category || 'Other',
+    assignedAgentId: lead.assignedAgentId || '',
+    status: lead.status || 'Fresh',
+    followUpDate: lead.followUpDate || '',
+    notes: lead.notes || '',
+  });
+  const [error, setError] = useState('');
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) { setError('Name is required'); return; }
+    if (!/^\d{10}$/.test(form.mobile.trim())) { setError('Mobile must be 10 digits'); return; }
+    
+    const selectedAgent = agents.find(a => a.id === form.assignedAgentId);
+    
+    onSave({
+      ...form,
+      assignedAgent: selectedAgent ? selectedAgent.name : 'Unassigned',
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-panel">
+        <div className="flex items-center justify-between gap-3 border-b border-brand-lilac/60 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-purple to-brand-magenta text-white">
+              <Pencil size={18} />
+            </span>
+            <div>
+              <h3 className="font-display text-base font-bold text-brand-ink">Edit Lead</h3>
+              <p className="text-[11px] text-brand-ink/50">Update details for {lead.name}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="max-h-[75vh] overflow-y-auto p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Full Name *</label>
+              <input
+                type="text"
+                value={form.name}
+                onChange={(e) => { setForm({ ...form, name: e.target.value }); setError(''); }}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Mobile *</label>
+              <input
+                type="text"
+                value={form.mobile}
+                onChange={(e) => { setForm({ ...form, mobile: e.target.value.replace(/\D/g, '').slice(0, 10) }); setError(''); }}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+             <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              />
+            </div>
+            {isSuperAdmin && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Project</label>
+                <select
+                  value={form.websiteId}
+                  onChange={(e) => setForm({ ...form, websiteId: e.target.value })}
+                  className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+                >
+                  {websites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Source</label>
+              <select
+                value={form.leadSource}
+                onChange={(e) => setForm({ ...form, leadSource: e.target.value })}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              >
+                {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Category</label>
+              <select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              >
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Assigned Agent</label>
+              <select
+                value={form.assignedAgentId}
+                onChange={(e) => setForm({ ...form, assignedAgentId: e.target.value })}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              >
+                <option value="">Unassigned</option>
+                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Status</label>
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+                className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+              >
+                {ALL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div>
+             <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Notes</label>
+             <textarea
+               value={form.notes}
+               onChange={(e) => setForm({ ...form, notes: e.target.value })}
+               rows={3}
+               placeholder="Any additional context..."
+               className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
+             />
+          </div>
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+              <AlertCircle size={14} className="mt-0.5 shrink-0" />{error}
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-4 border-t border-brand-lilac/60">
+            <button onClick={onClose} className="flex-1 rounded-xl border border-brand-lilac py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/40">
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmit}
+              className="flex-1 rounded-xl bg-gradient-to-r from-brand-purple to-brand-magenta py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+            >
+              Save Changes
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

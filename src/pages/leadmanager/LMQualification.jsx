@@ -2,14 +2,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, ChevronLeft, ChevronRight, X, Star, Layers, Globe, Megaphone,
-  Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, CalendarDays,
-  Users, Clock, Zap, Eye, Pencil, Grid3x3, List, UserCheck,
-  UserPlus, Briefcase, Activity, MessageSquare, User, MapPin, Calendar,
-  Sparkles, Target, ShieldAlert, Copy, Ban, ArrowRightCircle, Flag,
-  CircleSlash, ShieldCheck, ChevronsLeft, ChevronsRight, Settings2,
-  ArrowRight, TrendingUp, Award, ClipboardCheck, SlidersHorizontal,
-  BadgeCheck, XCircle, ChevronDown, ChevronUp, Heart, Home, Shield,
-  GraduationCap, Wallet, Baby, Ruler, Landmark, Key,
+  Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, Users, Eye,
+  Pencil, Grid3x3, List, Briefcase, MessageSquare, User, MapPin, Calendar,
+  Sparkles, Target, ArrowRightCircle, Flag, ChevronsLeft, ChevronsRight,
+  TrendingUp, ClipboardCheck, BadgeCheck, XCircle, Heart,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -23,21 +19,22 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50];
 const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s_-]+/g, '');
 const isAssigned = (l) => !!l.assignedAgent && norm(l.assignedAgent) !== 'unassigned';
 
-/* Qualification stages — simplified flow into the pipeline */
+/* Qualification stages — New Lead → Contacted → Interested → Qualification → Qualified → Conversion */
 const QUAL_STAGES = {
-  new:            { label: 'New',            tone: 'purple',  icon: Sparkles,       desc: 'Freshly captured, not yet contacted',         step: 1 },
-  contacted:      { label: 'Contacted',      tone: 'amber',   icon: Phone,          desc: 'Reached out — awaiting response',             step: 2 },
-  interested:     { label: 'Interested',     tone: 'emerald', icon: Heart,          desc: 'Shown genuine interest in the offering',      step: 3 },
-  qualified:      { label: 'Qualified',      tone: 'rose',    icon: BadgeCheck,     desc: 'Meets all criteria — ready for conversion',   step: 4 },
-  not_qualified:  { label: 'Not Qualified',  tone: 'slate',   icon: XCircle,        desc: 'Does not meet the qualification criteria',    step: 0 },
+  new:            { label: 'New Lead',       tone: 'purple',  icon: Sparkles,       desc: 'Freshly captured, not yet contacted' },
+  contacted:      { label: 'Contacted',      tone: 'amber',   icon: Phone,          desc: 'Reached out — awaiting response' },
+  interested:     { label: 'Interested',     tone: 'emerald', icon: Heart,          desc: 'Shown genuine interest in the offering' },
+  qualification:  { label: 'Qualification',  tone: 'sky',     icon: ClipboardCheck, desc: 'Being checked for readiness' },
+  qualified:      { label: 'Qualified',      tone: 'rose',    icon: BadgeCheck,     desc: 'Meets all criteria — ready for conversion' },
+  not_qualified:  { label: 'Not Qualified',  tone: 'slate',   icon: XCircle,        desc: 'Does not meet the qualification criteria' },
 };
 
-const STAGE_FLOW = ['new', 'contacted', 'interested', 'qualified'];
+const STAGE_FLOW = ['new', 'contacted', 'interested', 'qualification', 'qualified'];
 
 const PRIORITIES = [
-  { value: 'High',   label: 'High Priority',   tone: 'rose',    chip: 'bg-rose-50 text-rose-600 border-rose-200' },
-  { value: 'Medium', label: 'Medium Priority', tone: 'amber',   chip: 'bg-amber-50 text-amber-600 border-amber-200' },
-  { value: 'Low',    label: 'Low Priority',    tone: 'emerald', chip: 'bg-emerald-50 text-emerald-600 border-emerald-200' },
+  { value: 'High',   label: 'High Priority',   chip: 'bg-rose-50 text-rose-600 border-rose-200' },
+  { value: 'Medium', label: 'Medium Priority', chip: 'bg-amber-50 text-amber-600 border-amber-200' },
+  { value: 'Low',    label: 'Low Priority',    chip: 'bg-emerald-50 text-emerald-600 border-emerald-200' },
 ];
 
 const priorityMeta = (p) =>
@@ -58,65 +55,26 @@ const channelOf = (lead) => {
 
 /* Sidebar views */
 const VIEWS = [
-  { key: 'all',           label: 'All Leads',       icon: Star,          subtitle: 'Every lead in the qualification funnel' },
-  { key: 'new',           label: 'New',             icon: Sparkles,      subtitle: 'Freshly captured leads awaiting first contact' },
-  { key: 'contacted',     label: 'Contacted',       icon: Phone,         subtitle: 'Leads you have reached out to' },
-  { key: 'interested',    label: 'Interested',      icon: Heart,         subtitle: 'Leads showing genuine interest' },
-  { key: 'qualified',     label: 'Qualified',       icon: BadgeCheck,    subtitle: 'Leads ready for conversion' },
-  { key: 'not_qualified', label: 'Not Qualified',   icon: XCircle,       subtitle: 'Leads that did not meet criteria' },
+  { key: 'all',           label: 'All Leads',       icon: Star,           subtitle: 'Every lead in the qualification funnel' },
+  { key: 'new',           label: 'New Lead',        icon: Sparkles,       subtitle: 'Freshly captured leads awaiting first contact' },
+  { key: 'contacted',     label: 'Contacted',       icon: Phone,          subtitle: 'Leads you have reached out to' },
+  { key: 'interested',    label: 'Interested',      icon: Heart,          subtitle: 'Leads showing genuine interest' },
+  { key: 'qualification', label: 'Qualification',   icon: ClipboardCheck, subtitle: 'Leads being checked for readiness' },
+  { key: 'qualified',     label: 'Qualified',       icon: BadgeCheck,     subtitle: 'Leads ready for conversion' },
+  { key: 'not_qualified', label: 'Not Qualified',   icon: XCircle,        subtitle: 'Leads that did not meet criteria' },
 ];
 
 const TONES = {
   purple:  'bg-violet-100 text-brand-purple ring-violet-200',
   emerald: 'bg-emerald-100 text-emerald-700 ring-emerald-200',
   amber:   'bg-amber-100 text-amber-700 ring-amber-200',
+  sky:     'bg-sky-100 text-sky-700 ring-sky-200',
   rose:    'bg-rose-100 text-brand-magenta ring-rose-200',
   slate:   'bg-slate-100 text-slate-600 ring-slate-200',
 };
 
 const LIST_GRID =
-  'grid items-center gap-3 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.3fr)_minmax(0,1fr)_100px_112px_148px]';
-
-/* Project-specific qualification field templates */
-const QUALIFICATION_TEMPLATES = {
-  Matrimony: {
-    icon: Heart,
-    tone: 'rose',
-    fields: [
-      { key: 'community',        label: 'Community',        type: 'text' },
-      { key: 'age',              label: 'Age',              type: 'number' },
-      { key: 'location',         label: 'Location',         type: 'text' },
-      { key: 'education',        label: 'Education',        type: 'text' },
-      { key: 'profession',       label: 'Profession',       type: 'text' },
-      { key: 'maritalPreference',label: 'Marital Preference',type: 'text' },
-    ],
-  },
-  Property: {
-    icon: Home,
-    tone: 'emerald',
-    fields: [
-      { key: 'propertyType', label: 'Property Type',      type: 'select', options: ['Apartment', 'Villa', 'Plot', 'Commercial'] },
-      { key: 'budget',       label: 'Budget',             type: 'text' },
-      { key: 'location',     label: 'Location',           type: 'text' },
-      { key: 'bhk',          label: 'BHK',                type: 'select', options: ['1 BHK', '2 BHK', '3 BHK', '4+ BHK'] },
-      { key: 'buyOrRent',    label: 'Buy / Rent',         type: 'select', options: ['Buy', 'Rent'] },
-      { key: 'possession',   label: 'Possession Requirement', type: 'text' },
-    ],
-  },
-  Insurance: {
-    icon: Shield,
-    tone: 'amber',
-    fields: [
-      { key: 'policyType',   label: 'Policy Type',        type: 'select', options: ['Life', 'Health', 'Motor', 'Term', 'Travel'] },
-      { key: 'coverage',     label: 'Coverage Requirement', type: 'text' },
-      { key: 'renewalDate',  label: 'Renewal Date',       type: 'date' },
-      { key: 'existingPolicy', label: 'Existing Policy',  type: 'text' },
-      { key: 'requirement',  label: 'Customer Requirement', type: 'text' },
-    ],
-  },
-};
-
-const TEMPLATE_KEYS = Object.keys(QUALIFICATION_TEMPLATES);
+  'grid items-center gap-3 grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1.3fr)_minmax(0,1fr)_128px_148px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -139,6 +97,13 @@ const formatDate = (d) => {
     ? '—'
     : new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
+
+const loadLeads = (websiteId) =>
+  (LEADS || []).filter((l) => l.websiteId === websiteId).map((l) => ({
+    ...l,
+    qualStage: l.qualStage || 'new',
+    priority: l.priority || 'Medium',
+  }));
 
 /* Lock background page scroll while a drawer/modal is open */
 function useLockBodyScroll() {
@@ -168,16 +133,6 @@ function getPageNumbers(current, total) {
   return out;
 }
 
-/* Score completeness of qualification fields (0-100) */
-function qualificationScore(lead, fields) {
-  if (!fields || fields.length === 0) return 0;
-  const filled = fields.filter((f) => {
-    const v = lead.qualification?.[f.key];
-    return v != null && String(v).trim() !== '';
-  }).length;
-  return Math.round((filled / fields.length) * 100);
-}
-
 /* ═══════════════════════════════════════════════════════════════
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════════ */
@@ -189,15 +144,7 @@ export default function LMQualification({ view: initialView = 'all' }) {
     [activeWebsiteId]
   );
 
-  const [leads, setLeads] = useState(() =>
-    (LEADS || []).filter((l) => l.websiteId === activeWebsiteId).map((l) => ({
-      ...l,
-      qualStage: l.qualStage || 'new',
-      priority: l.priority || 'Medium',
-      qualification: l.qualification || {},
-    }))
-  );
-
+  const [leads, setLeads] = useState(() => loadLeads(activeWebsiteId));
   const [activeView, setActiveView] = useState(initialView);
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
@@ -211,17 +158,11 @@ export default function LMQualification({ view: initialView = 'all' }) {
   const [viewingId, setViewingId] = useState(null);
   const [viewMode, setViewMode] = useState('list');
   const [toast, setToast] = useState(null);
-  const [templateProject, setTemplateProject] = useState('Property');
   const toastTimerRef = useRef(null);
 
   /* Reset on project change */
   useEffect(() => {
-    setLeads((LEADS || []).filter((l) => l.websiteId === activeWebsiteId).map((l) => ({
-      ...l,
-      qualStage: l.qualStage || 'new',
-      priority: l.priority || 'Medium',
-      qualification: l.qualification || {},
-    })));
+    setLeads(loadLeads(activeWebsiteId));
     setSelected(new Set());
     setPage(1);
   }, [activeWebsiteId]);
@@ -243,9 +184,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
   const currentView = VIEWS.find((v) => v.key === activeView) || VIEWS[0];
   const ViewIcon = currentView.icon;
 
-  const activeTemplate = QUALIFICATION_TEMPLATES[templateProject] || QUALIFICATION_TEMPLATES.Property;
-  const activeFields = activeTemplate.fields;
-
   /* Counts for tabs */
   const viewCounts = useMemo(() => {
     const counts = {};
@@ -256,18 +194,10 @@ export default function LMQualification({ view: initialView = 'all' }) {
     return counts;
   }, [leads]);
 
-  /* Snapshot stats */
-  const stats = useMemo(() => {
-    const qualified = leads.filter((l) => l.qualStage === 'qualified').length;
-    const interested = leads.filter((l) => l.qualStage === 'interested').length;
-    const contacted = leads.filter((l) => l.qualStage === 'contacted').length;
-    const notQualified = leads.filter((l) => l.qualStage === 'not_qualified').length;
-    const highPriority = leads.filter((l) => l.priority === 'High' && l.qualStage !== 'not_qualified').length;
-    const avgScore = leads.length
-      ? Math.round(leads.reduce((sum, l) => sum + qualificationScore(l, activeFields), 0) / leads.length)
-      : 0;
-    return { qualified, interested, contacted, notQualified, highPriority, avgScore };
-  }, [leads, activeFields]);
+  const highPriority = useMemo(
+    () => leads.filter((l) => l.priority === 'High' && l.qualStage !== 'not_qualified').length,
+    [leads]
+  );
 
   const sources = useMemo(() => Array.from(new Set(leads.map(leadSource))).sort(), [leads]);
 
@@ -288,18 +218,16 @@ export default function LMQualification({ view: initialView = 'all' }) {
 
     const sorted = [...rows];
     if (sortBy === 'name') sorted.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
-    else if (sortBy === 'score') {
-      sorted.sort((a, b) => qualificationScore(b, activeFields) - qualificationScore(a, activeFields));
-    } else if (sortBy === 'stage') {
-      const rank = { new: 0, contacted: 1, interested: 2, qualified: 3, not_qualified: 4 };
-      sorted.sort((a, b) => (rank[a.qualStage] ?? 5) - (rank[b.qualStage] ?? 5));
+    else if (sortBy === 'stage') {
+      const order = [...STAGE_FLOW, 'not_qualified'];
+      sorted.sort((a, b) => order.indexOf(a.qualStage) - order.indexOf(b.qualStage));
     } else {
       const hasDates = sorted.some((l) => !Number.isNaN(toTime(leadDate(l))));
       if (hasDates) sorted.sort((a, b) => (toTime(leadDate(b)) || 0) - (toTime(leadDate(a)) || 0));
       else sorted.reverse();
     }
     return sorted;
-  }, [leads, activeView, search, priorityFilter, sourceFilter, sortBy, activeFields]);
+  }, [leads, activeView, search, priorityFilter, sourceFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -379,15 +307,16 @@ export default function LMQualification({ view: initialView = 'all' }) {
               <Star size={13} className="text-brand-magenta" />
               {activeView === 'all' ? 'Identify genuine and valuable leads' : currentView.subtitle}
             </p>
+            <p className="mt-0.5 text-xs text-brand-ink/50">
+              Lead qualification helps the team determine whether an enquiry is ready for the next stage.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeWebsite?.name && (
-              <div className="flex items-center gap-2 rounded-full border border-brand-magenta/25 bg-gradient-to-r from-brand-magenta/[0.12] to-brand-purple/[0.10] px-4 py-2 text-xs font-semibold text-brand-purple shadow-sm">
-                <Building2 size={14} /> {activeWebsite.name}
-              </div>
-            )}
-          </div>
+          {activeWebsite?.name && (
+            <div className="flex items-center gap-2 rounded-full border border-brand-magenta/25 bg-gradient-to-r from-brand-magenta/[0.12] to-brand-purple/[0.10] px-4 py-2 text-xs font-semibold text-brand-purple shadow-sm">
+              <Building2 size={14} /> {activeWebsite.name}
+            </div>
+          )}
         </div>
 
         {/* SNAPSHOT */}
@@ -403,70 +332,18 @@ export default function LMQualification({ view: initialView = 'all' }) {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            <StatCard icon={Phone}       label="Contacted"      value={stats.contacted}      color="amber" />
-            <StatCard icon={Heart}       label="Interested"     value={stats.interested}     color="emerald" />
-            <StatCard icon={BadgeCheck}  label="Qualified"      value={stats.qualified}      color="rose" />
-            <StatCard icon={TrendingUp}  label="Avg Completeness" value={`${stats.avgScore}%`} color="purple" />
-            <StatCard icon={Flag}        label="High Priority"  value={stats.highPriority}   color="rose" />
-          </div>
-        </div>
-
-        {/* QUALIFICATION FLOW VISUAL */}
-        <div className="card !p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-sm">
-              <TrendingUp size={13} />
-            </span>
-            <div>
-              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">Qualification Flow</p>
-              <h3 className="font-display text-sm font-semibold text-brand-ink">New → Contacted → Interested → Qualified → Conversion</h3>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {STAGE_FLOW.map((stage, i) => {
-              const meta = QUAL_STAGES[stage];
-              const Icon = meta.icon;
-              const count = leads.filter((l) => l.qualStage === stage).length;
-              const prevCount = i === 0 ? leads.length : leads.filter((l) => l.qualStage === STAGE_FLOW[i - 1]).length;
-              const conv = prevCount > 0 ? Math.round((count / prevCount) * 100) : 0;
-              return (
-                <div key={stage} className="flex items-center gap-1.5">
-                  <div className={`flex items-center gap-2 rounded-xl border-2 border-brand-lilac/80 bg-white px-3 py-2 ${i === STAGE_FLOW.length - 1 ? 'border-rose-200 bg-rose-50/50' : ''}`}>
-                    <span className={`flex h-6 w-6 items-center justify-center rounded-lg ring-1 ${TONES[meta.tone]}`}>
-                      <Icon size={12} />
-                    </span>
-                    <div>
-                      <p className="text-[11px] font-bold text-brand-ink">{meta.label}</p>
-                      <p className="font-mono text-[9px] text-brand-ink/50">{count} leads</p>
-                    </div>
-                    {i > 0 && (
-                      <span className="ml-1 rounded-full bg-brand-lilac/60 px-1.5 py-0.5 font-mono text-[9px] font-bold text-brand-purple">
-                        {conv}%
-                      </span>
-                    )}
-                  </div>
-                  {i < STAGE_FLOW.length - 1 && <ArrowRight size={14} className="shrink-0 text-brand-ink/30" />}
-                </div>
-              );
-            })}
-            <div className="flex items-center gap-1.5">
-              <ArrowRight size={14} className="shrink-0 text-brand-ink/30" />
-              <div className="flex items-center gap-2 rounded-xl border-2 border-emerald-200 bg-emerald-50/50 px-3 py-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 ring-1 ring-emerald-200">
-                  <Award size={12} />
-                </span>
-                <div>
-                  <p className="text-[11px] font-bold text-brand-ink">Conversion</p>
-                  <p className="font-mono text-[9px] text-brand-ink/50">ready to close</p>
-                </div>
-              </div>
-            </div>
+            <StatCard icon={Phone}          label="Contacted"        value={viewCounts.contacted}     color="amber" />
+            <StatCard icon={Heart}          label="Interested"       value={viewCounts.interested}    color="emerald" />
+            <StatCard icon={ClipboardCheck} label="In Qualification" value={viewCounts.qualification} color="sky" />
+            <StatCard icon={BadgeCheck}     label="Qualified"        value={viewCounts.qualified}     color="rose" />
+            <StatCard icon={Flag}           label="High Priority"    value={highPriority}             color="rose" />
           </div>
         </div>
 
         {/* VIEW TABS */}
         <div className="card !p-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5">
             {VIEWS.map((v) => {
               const Icon = v.icon;
               const active = activeView === v.key;
@@ -476,9 +353,9 @@ export default function LMQualification({ view: initialView = 'all' }) {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setActiveView(v.key)}
-                  className={`group inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all duration-200 ${
+                  className={`group inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-xs font-semibold transition-all duration-200 ${
                     active
-                      ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)] scale-[1.02]'
+                      ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
                       : 'text-brand-ink/60 hover:bg-brand-lilac/50 hover:text-brand-magenta'
                   }`}
                 >
@@ -490,11 +367,9 @@ export default function LMQualification({ view: initialView = 'all' }) {
                 </button>
               );
             })}
+            </div>
 
-            <div className="ml-auto flex items-center gap-2">
-              <SelectBox icon={Settings2} value={templateProject} onChange={setTemplateProject} label="Qualification template">
-                {TEMPLATE_KEYS.map((k) => <option key={k} value={k}>{k} fields</option>)}
-              </SelectBox>
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
@@ -514,23 +389,9 @@ export default function LMQualification({ view: initialView = 'all' }) {
         {/* TABLE / GRID PANEL */}
         <Panel
           title={activeView === 'all' ? 'Qualification Leads' : currentView.label}
-          subtitle={`${filtered.length} lead${filtered.length === 1 ? '' : 's'} · ${templateProject} template`}
+          subtitle={`${filtered.length} lead${filtered.length === 1 ? '' : 's'}`}
           icon={ViewIcon}
         >
-          {/* Template fields preview */}
-          <div className="mb-4 rounded-xl border border-brand-lilac/60 bg-gradient-to-r from-brand-mist/50 to-transparent px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-brand-magenta">
-                <activeTemplate.icon size={11} /> {templateProject} fields
-              </span>
-              {activeFields.map((f) => (
-                <span key={f.key} className="rounded-full border border-brand-lilac bg-white px-2 py-0.5 text-[10px] font-semibold text-brand-ink/70">
-                  {f.label}
-                </span>
-              ))}
-            </div>
-          </div>
-
           {/* Toolbar */}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1">
@@ -545,7 +406,7 @@ export default function LMQualification({ view: initialView = 'all' }) {
 
             <SelectBox icon={Flag} value={priorityFilter} onChange={setPriorityFilter} label="Priority">
               <option value="all">All priorities</option>
-              {PRIORITIES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
             </SelectBox>
 
             <SelectBox icon={Filter} value={sourceFilter} onChange={setSourceFilter} label="Source">
@@ -556,7 +417,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
             <SelectBox value={sortBy} onChange={setSortBy} label="Sort">
               <option value="newest">Newest first</option>
               <option value="name">Name A–Z</option>
-              <option value="score">Qualification score</option>
               <option value="stage">Stage</option>
             </SelectBox>
 
@@ -586,8 +446,7 @@ export default function LMQualification({ view: initialView = 'all' }) {
                 className="rounded-full border border-brand-lilac bg-white px-3 py-1.5 text-xs font-semibold text-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-magenta/30"
               >
                 <option value="">Move to stage…</option>
-                {STAGE_FLOW.map((s) => <option key={s} value={s}>{QUAL_STAGES[s].label}</option>)}
-                <option value="not_qualified">Not Qualified</option>
+                {Object.entries(QUAL_STAGES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
               <button
                 type="button"
@@ -609,14 +468,13 @@ export default function LMQualification({ view: initialView = 'all' }) {
 
           {/* Content */}
           {filtered.length === 0 ? (
-            <EmptyState message={filtersActive ? 'No leads match your filters' : `No ${currentView.label.toLowerCase()} leads yet`} />
+            <EmptyState message={filtersActive ? 'No leads match your filters' : `No leads in ${currentView.label} yet`} />
           ) : viewMode === 'grid' ? (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {pageRows.map((l) => (
                 <QualificationCard
                   key={l.id}
                   lead={l}
-                  fields={activeFields}
                   onView={() => setViewingId(l.id)}
                   onEdit={() => setEditingLead(l)}
                 />
@@ -624,34 +482,32 @@ export default function LMQualification({ view: initialView = 'all' }) {
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-brand-lilac/70 bg-white">
-  <div className="min-w-[860px]">
-  <div className={`${LIST_GRID} border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50`}>
-                <input
-                  type="checkbox"
-                  checked={allOnPageSelected}
-                  onChange={toggleAllOnPage}
-                  aria-label="Select all leads on this page"
-                  className="h-4 w-4 accent-[#E31C79]"
-                />
-                <span>Lead</span>
-                <span>Contact</span>
-                <span>Source</span>
-                <span>Score</span>
-                <span>Stage</span>
-                <span className="text-right">Actions</span>
-              </div>
+              <div className="min-w-[780px]">
+                <div className={`${LIST_GRID} border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50`}>
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    onChange={toggleAllOnPage}
+                    aria-label="Select all leads on this page"
+                    className="h-4 w-4 accent-[#E31C79]"
+                  />
+                  <span>Lead</span>
+                  <span>Contact</span>
+                  <span>Source</span>
+                  <span>Stage</span>
+                  <span className="text-right">Actions</span>
+                </div>
 
-              {pageRows.map((l) => (
-                <QualificationRow
-                  key={l.id}
-                  lead={l}
-                  fields={activeFields}
-                  selected={selected}
-                  onToggle={toggleRow}
-                  onView={() => setViewingId(l.id)}
-                  onEdit={() => setEditingLead(l)}
-                />
-              ))}
+                {pageRows.map((l) => (
+                  <QualificationRow
+                    key={l.id}
+                    lead={l}
+                    selected={selected}
+                    onToggle={toggleRow}
+                    onView={() => setViewingId(l.id)}
+                    onEdit={() => setEditingLead(l)}
+                  />
+                ))}
               </div>
             </div>
           )}
@@ -714,8 +570,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
           <EditQualificationModal
             lead={editingLead}
             agents={agents}
-            fields={activeFields}
-            templateProject={templateProject}
             onClose={() => setEditingLead(null)}
             onSubmit={(data) => handleEditLead(editingLead.id, data)}
           />
@@ -724,8 +578,6 @@ export default function LMQualification({ view: initialView = 'all' }) {
         {viewingLead && (
           <QualificationDetailDrawer
             lead={viewingLead}
-            fields={activeFields}
-            templateProject={templateProject}
             onClose={() => setViewingId(null)}
             onEdit={() => { setEditingLead(viewingLead); setViewingId(null); }}
             onStageChange={(s) => handleStageChange(viewingLead, s)}
@@ -742,12 +594,11 @@ export default function LMQualification({ view: initialView = 'all' }) {
 /* ═══════════════════════════════════════════════════════════════
    QUALIFICATION CARD (GRID) — actions: View + Edit
    ═══════════════════════════════════════════════════════════════ */
-function QualificationCard({ lead: l, fields, onView, onEdit }) {
+function QualificationCard({ lead: l, onView, onEdit }) {
   const meta = QUAL_STAGES[l.qualStage] || QUAL_STAGES.new;
   const prio = priorityMeta(l.priority);
   const ch = channelOf(l);
   const ChIcon = ch.icon;
-  const score = qualificationScore(l, fields);
 
   return (
     <div className="group relative flex flex-col rounded-2xl border-2 border-brand-lilac/80 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:border-brand-magenta/50 hover:shadow-[0_20px_45px_-15px_rgba(227,28,121,0.25)]">
@@ -768,21 +619,7 @@ function QualificationCard({ lead: l, fields, onView, onEdit }) {
           </span>
         </div>
 
-        {/* Qualification score bar */}
-        <div className="mt-4 rounded-xl border border-brand-lilac/60 bg-gradient-to-br from-brand-mist/80 to-brand-mist/40 p-3">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="font-mono text-[9px] uppercase tracking-wider text-brand-ink/50">Qualification Completeness</span>
-            <span className="font-display text-sm font-bold text-brand-ink">{score}%</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-brand-lilac/60">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${score >= 80 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' : score >= 50 ? 'bg-gradient-to-r from-amber-500 to-orange-400' : 'bg-gradient-to-r from-brand-magenta to-brand-purple'}`}
-              style={{ width: `${score}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="mt-3 space-y-2 rounded-xl border border-brand-lilac/60 bg-gradient-to-br from-brand-mist/80 to-brand-mist/40 p-3 text-xs">
+        <div className="mt-4 space-y-2 rounded-xl border border-brand-lilac/60 bg-gradient-to-br from-brand-mist/80 to-brand-mist/40 p-3 text-xs">
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
             <Phone size={11} className="shrink-0 text-brand-ink/50" />
             <span className="truncate text-brand-ink/50">Phone</span>
@@ -826,12 +663,11 @@ function QualificationCard({ lead: l, fields, onView, onEdit }) {
 /* ═══════════════════════════════════════════════════════════════
    QUALIFICATION ROW (LIST) — actions: View + Edit
    ═══════════════════════════════════════════════════════════════ */
-function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit }) {
+function QualificationRow({ lead: l, selected, onToggle, onView, onEdit }) {
   const meta = QUAL_STAGES[l.qualStage] || QUAL_STAGES.new;
   const ch = channelOf(l);
   const ChIcon = ch.icon;
   const isSelected = selected.has(l.id);
-  const score = qualificationScore(l, fields);
 
   return (
     <div className={`${LIST_GRID} border-b border-brand-lilac/50 px-4 py-3 text-xs transition-colors last:border-b-0 hover:bg-brand-mist/50 ${isSelected ? 'bg-brand-magenta/[0.04]' : ''}`}>
@@ -873,17 +709,6 @@ function QualificationRow({ lead: l, fields, selected, onToggle, onView, onEdit 
         <span className="truncate font-medium">{ch.label}</span>
       </div>
 
-      {/* Score */}
-      <div className="flex items-center gap-2">
-        <div className="h-1.5 w-12 overflow-hidden rounded-full bg-brand-lilac/60">
-          <div
-            className={`h-full rounded-full ${score >= 80 ? 'bg-emerald-500' : score >= 50 ? 'bg-amber-500' : 'bg-brand-magenta'}`}
-            style={{ width: `${score}%` }}
-          />
-        </div>
-        <span className="font-mono text-[11px] font-bold text-brand-ink">{score}%</span>
-      </div>
-
       {/* Stage */}
       <div>
         <span className={`inline-flex w-full items-center justify-center whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
@@ -921,7 +746,7 @@ function EditSection({ icon: Icon, title, children }) {
   );
 }
 
-function EditQualificationModal({ lead, agents, fields, templateProject, onClose, onSubmit }) {
+function EditQualificationModal({ lead, agents, onClose, onSubmit }) {
   useLockBodyScroll();
 
   const [form, setForm] = useState({
@@ -933,13 +758,11 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
     assignedAgent: isAssigned(lead) ? lead.assignedAgent : '',
     notes: lead.notes || '',
   });
-  const [qualification, setQualification] = useState({ ...(lead.qualification || {}) });
   const [error, setError] = useState('');
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const setQual = (key) => (e) => setQualification((q) => ({ ...q, [key]: e.target.value }));
 
-  /* Next stage in the flow (replaces the old "Next" button in the list) */
+  /* Next stage in the flow */
   const flowIdx = STAGE_FLOW.indexOf(form.qualStage);
   const nextStage = flowIdx >= 0 && flowIdx < STAGE_FLOW.length - 1 ? STAGE_FLOW[flowIdx + 1] : null;
 
@@ -969,7 +792,6 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
       qualStage: form.qualStage,
       assignedAgent: form.assignedAgent || 'Unassigned',
       notes: form.notes.trim(),
-      qualification,
     });
   };
 
@@ -1018,30 +840,6 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
                   {agents.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
                 </select>
               </label>
-            </div>
-          </EditSection>
-
-          <EditSection icon={ClipboardCheck} title={`${templateProject} Qualification Fields`}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {fields.map((f) => (
-                <label key={f.key} className="block">
-                  <span className={labelCls}>{f.label}</span>
-                  {f.type === 'select' ? (
-                    <select value={qualification[f.key] || ''} onChange={setQual(f.key)} className={inputCls}>
-                      <option value="">Select {f.label.toLowerCase()}…</option>
-                      {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                    </select>
-                  ) : (
-                    <input
-                      type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
-                      value={qualification[f.key] || ''}
-                      onChange={setQual(f.key)}
-                      placeholder={`Enter ${f.label.toLowerCase()}`}
-                      className={inputCls}
-                    />
-                  )}
-                </label>
-              ))}
             </div>
           </EditSection>
 
@@ -1099,13 +897,12 @@ function EditQualificationModal({ lead, agents, fields, templateProject, onClose
 /* ═══════════════════════════════════════════════════════════════
    QUALIFICATION DETAIL DRAWER
    ═══════════════════════════════════════════════════════════════ */
-function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, onEdit, onStageChange, onAdvance }) {
+function QualificationDetailDrawer({ lead: l, onClose, onEdit, onStageChange, onAdvance }) {
   const meta = QUAL_STAGES[l.qualStage] || QUAL_STAGES.new;
   const prio = priorityMeta(l.priority);
   const ch = channelOf(l);
-  const score = qualificationScore(l, fields);
-  const canAdvance = STAGE_FLOW.indexOf(l.qualStage) >= 0 && STAGE_FLOW.indexOf(l.qualStage) < STAGE_FLOW.length - 1;
-  const template = QUALIFICATION_TEMPLATES[templateProject];
+  const currentIdx = STAGE_FLOW.indexOf(l.qualStage);
+  const canAdvance = currentIdx >= 0 && currentIdx < STAGE_FLOW.length - 1;
 
   useLockBodyScroll();
 
@@ -1172,25 +969,6 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
             </div>
           </div>
 
-          {/* Qualification score */}
-          <div className="card !p-5">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-ink/60">
-                <TrendingUp size={12} className="text-brand-magenta" /> Qualification Completeness
-              </span>
-              <span className="font-display text-lg font-bold text-brand-ink">{score}%</span>
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-brand-lilac/60">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${score >= 80 ? 'bg-gradient-to-r from-emerald-500 to-emerald-400' : score >= 50 ? 'bg-gradient-to-r from-amber-500 to-orange-400' : 'bg-gradient-to-r from-brand-magenta to-brand-purple'}`}
-                style={{ width: `${score}%` }}
-              />
-            </div>
-            <p className="mt-2 text-[11px] text-brand-ink/50">
-              {fields.filter((f) => l.qualification?.[f.key]).length} of {fields.length} {templateProject.toLowerCase()} fields completed
-            </p>
-          </div>
-
           {/* Stage progression */}
           <div className="card !p-5">
             <div className="flex items-center gap-2 border-b border-brand-lilac/60 pb-1.5">
@@ -1203,8 +981,7 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
               {STAGE_FLOW.map((stage, i) => {
                 const sm = QUAL_STAGES[stage];
                 const Icon = sm.icon;
-                const currentIdx = STAGE_FLOW.indexOf(l.qualStage);
-                const done = l.qualStage === 'not_qualified' ? false : i <= currentIdx;
+                const done = currentIdx >= 0 && i <= currentIdx;
                 const current = stage === l.qualStage;
                 return (
                   <button
@@ -1238,33 +1015,11 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
                   <XCircle size={12} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-brand-ink">Not Qualified</p>
-                  <p className="truncate text-[10px] text-brand-ink/50">Does not meet the qualification criteria</p>
+                  <p className="text-xs font-bold text-brand-ink">{QUAL_STAGES.not_qualified.label}</p>
+                  <p className="truncate text-[10px] text-brand-ink/50">{QUAL_STAGES.not_qualified.desc}</p>
                 </div>
                 {l.qualStage === 'not_qualified' && <span className="rounded-full bg-slate-500 px-2 py-0.5 font-mono text-[9px] font-bold text-white">CURRENT</span>}
               </button>
-            </div>
-          </div>
-
-          {/* Qualification fields */}
-          <div className="card !p-5">
-            <div className="flex items-center gap-2 border-b border-brand-lilac/60 pb-1.5">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-brand-magenta/10 to-brand-purple/10 text-brand-magenta">
-                <template.icon size={12} />
-              </span>
-              <h4 className="font-mono text-[10px] font-bold uppercase tracking-wider text-brand-ink/60">
-                {templateProject} Qualification Fields
-              </h4>
-            </div>
-            <div className="mt-3 grid grid-cols-1 gap-3">
-              {fields.map((f) => (
-                <InfoRow
-                  key={f.key}
-                  icon={SlidersHorizontal}
-                  label={f.label}
-                  value={l.qualification?.[f.key] || '—'}
-                />
-              ))}
             </div>
           </div>
 
@@ -1301,20 +1056,6 @@ function QualificationDetailDrawer({ lead: l, fields, templateProject, onClose, 
   );
 }
 
-function InfoRow({ icon: Icon, label, value }) {
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-lilac/50 text-brand-magenta">
-        <Icon size={14} />
-      </span>
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-        <span className="shrink-0 text-brand-ink/50">{label}</span>
-        <span className="min-w-0 break-words text-right font-semibold text-brand-ink" title={String(value)}>{value}</span>
-      </div>
-    </div>
-  );
-}
-
 /* ═══════════════════════════════════════════════════════════════
    LEAF COMPONENTS
    ═══════════════════════════════════════════════════════════════ */
@@ -1322,6 +1063,7 @@ const STAT_THEMES = {
   purple:  { border: 'border-violet-200 hover:border-violet-400', bg: 'bg-violet-50', fg: 'text-brand-purple', glow: 'hover:shadow-[0_16px_36px_-14px_rgba(139,47,214,0.55)]', bar: 'from-brand-purple to-brand-magenta' },
   emerald: { border: 'border-emerald-200 hover:border-emerald-400', bg: 'bg-emerald-50', fg: 'text-emerald-600', glow: 'hover:shadow-[0_16px_36px_-14px_rgba(16,185,129,0.5)]', bar: 'from-emerald-500 to-emerald-400' },
   amber:   { border: 'border-amber-200 hover:border-amber-400', bg: 'bg-amber-50', fg: 'text-amber-600', glow: 'hover:shadow-[0_16px_36px_-14px_rgba(245,158,11,0.5)]', bar: 'from-amber-500 to-orange-400' },
+  sky:     { border: 'border-sky-200 hover:border-sky-400', bg: 'bg-sky-50', fg: 'text-sky-600', glow: 'hover:shadow-[0_16px_36px_-14px_rgba(14,165,233,0.5)]', bar: 'from-sky-500 to-sky-400' },
   rose:    { border: 'border-rose-200 hover:border-rose-400', bg: 'bg-rose-50', fg: 'text-brand-magenta', glow: 'hover:shadow-[0_16px_36px_-14px_rgba(227,28,121,0.55)]', bar: 'from-brand-magenta to-brand-purple' },
 };
 

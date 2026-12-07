@@ -915,7 +915,7 @@ function LeadCard({ lead: l, onView, onEdit, onDelete }) {
             <p className="truncate font-display text-sm font-bold text-brand-ink">{formatShortDate(l.createdAt)}</p>
           </div>
           <div className="flex justify-end">
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
+            <span className={`inline-flex w-[84px] items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
               <Flame size={9} /> {l.priority}
             </span>
           </div>
@@ -971,7 +971,7 @@ function LeadRow({ lead: l, onView, onEdit, onDelete }) {
         <div className="flex items-center gap-2">
           <button
             onClick={onView}
-            className="truncate text-sm font-semibold text-brand-ink hover:text-brand-magenta"
+            className="whitespace-nowrap text-sm font-semibold text-brand-ink hover:text-brand-magenta"
           >
             {l.name}
           </button>
@@ -984,26 +984,26 @@ function LeadRow({ lead: l, onView, onEdit, onDelete }) {
         </p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      <div className="hidden w-[120px] shrink-0 text-xs md:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">Campaign</p>
         <p className="truncate font-semibold text-brand-ink">{l.campaign}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-[80px] shrink-0 text-xs lg:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">City</p>
-        <p className="font-semibold text-brand-ink">{l.city}</p>
+        <p className="truncate font-semibold text-brand-ink">{l.city}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-[100px] shrink-0 text-xs lg:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">Assigned</p>
         <p className="truncate font-semibold text-brand-ink">{l.assignedTo || '—'}</p>
       </div>
 
-      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
+      <span className={`inline-flex w-[76px] shrink-0 items-center justify-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
         {l.priority}
       </span>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <button
           onClick={onView}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
@@ -1354,8 +1354,8 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange }) {
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${st.chip}`}>
               <StatusIcon size={12} /> {l.status}
             </span>
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
-              <Flame size={12} /> {l.priority} Priority
+            <span className={`inline-flex w-[110px] items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${PRIORITY_STYLES[l.priority] || PRIORITY_STYLES.Medium}`}>
+              <Flame size={12} /> {l.priority}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-lilac/60 px-3 py-1.5 text-xs font-bold text-brand-purple">
               <Globe size={12} /> {l.source}

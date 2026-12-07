@@ -71,7 +71,7 @@ const CSV_COLUMNS = ['Name', 'Phone', 'Email', 'Source', 'Status', 'Agent'];
 
 /* Shared column template so the header and every row line up */
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1fr)_100px_215px]';
+  'grid items-center gap-4 grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1fr)_120px_215px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -525,7 +525,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
                 <span>Lead</span>
                 <span>Contact</span>
                 <span>Source</span>
-                <span>Status</span>
+                <span className="w-28 text-center">Status</span>
                 <span className="text-right">Actions</span>
               </div>
 
@@ -766,7 +766,7 @@ function LeadRow({ lead: l, onView, onEdit, onDelete, selected, onToggle }) {
 
       {/* Status */}
       <div>
-        <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${TONES[meta.tone]}`}>
+        <span className={`inline-flex h-7 w-28 items-center justify-center whitespace-nowrap rounded-full border text-[10px] font-bold uppercase ${TONES[meta.tone]}`}>
           {meta.label}
         </span>
       </div>

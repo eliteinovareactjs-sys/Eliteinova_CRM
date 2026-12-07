@@ -185,6 +185,7 @@ export default function FollowUps() {
   const [selectedDate, setSelectedDate] = useState(null);
 
   const [callingFollowUp, setCallingFollowUp] = useState(null);
+  const [viewingFollowUp, setViewingFollowUp] = useState(null);
   const [rescheduleFor, setRescheduleFor] = useState(null);
   const [notesFor, setNotesFor] = useState(null);
   const [reminderFor, setReminderFor] = useState(null);
@@ -719,6 +720,7 @@ export default function FollowUps() {
                 key={f.id}
                 followUp={f}
                 status={f.__status}
+                onView={() => setViewingFollowUp(f)}
                 onCall={() => handleCall(f)}
                 onComplete={() => handleComplete(f.id)}
                 onCancel={() => setConfirmCancel(f)}
@@ -805,6 +807,25 @@ export default function FollowUps() {
               </nav>
             )}
           </div>
+        )}
+
+        {/* ═══ FOLLOW-UP DETAIL DRAWER ═══ */}
+        {viewingFollowUp && (
+          <FollowUpDetailDrawer
+            followUp={viewingFollowUp}
+            status={computeStatus(viewingFollowUp)}
+            onClose={() => setViewingFollowUp(null)}
+            onCall={() => { setViewingFollowUp(null); handleCall(viewingFollowUp); }}
+            onComplete={() => { setViewingFollowUp(null); handleComplete(viewingFollowUp.id); }}
+            onCancel={() => { setViewingFollowUp(null); setConfirmCancel(viewingFollowUp); }}
+            onReschedule={() => { setViewingFollowUp(null); setRescheduleFor(viewingFollowUp); }}
+            onReactivate={() => { setViewingFollowUp(null); handleReactivate(viewingFollowUp); }}
+            onNotes={() => { setViewingFollowUp(null); setNotesFor(viewingFollowUp); }}
+            onReminder={() => { setViewingFollowUp(null); setReminderFor(viewingFollowUp); }}
+            onAssign={() => { setViewingFollowUp(null); setAssignFor(viewingFollowUp); }}
+            onDelete={() => { setViewingFollowUp(null); setConfirmDelete(viewingFollowUp); }}
+            onDeleteReminder={(rid) => handleDeleteReminder(viewingFollowUp.id, rid)}
+          />
         )}
 
         {/* ═══ DAY DETAIL DRAWER ═══ */}
@@ -979,7 +1000,7 @@ function useAnimatedCount(target, duration = 600) {
    FOLLOW-UP ROW
    ═══════════════════════════════════════════════════════════════ */
 function FollowUpRow({
-  followUp: f, status, onCall, onComplete, onCancel, onReschedule, onReactivate, onNotes, onReminder, onAssign, onDelete,
+  followUp: f, status, onView, onCall, onComplete, onCancel, onReschedule, onReactivate, onNotes, onReminder, onAssign, onDelete,
   menuOpenId, setMenuOpenId,
 }) {
   const style = STATUS_STYLES[status] || STATUS_STYLES.Upcoming;
@@ -1037,69 +1058,52 @@ function FollowUpRow({
         {status}
       </span>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {!isCompleted && !isCancelled && (
-          <>
-            <button
-              onClick={onCall}
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100 sm:flex"
-              title="Call now"
-            >
-              <Phone size={11} /> Call
-            </button>
-            <button
-              onClick={onComplete}
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-semibold text-brand-purple transition-all hover:bg-violet-100 sm:flex"
-              title="Mark complete"
-            >
-              <Check size={11} /> Done
-            </button>
-          </>
+          <button
+            onClick={onCall}
+            className="hidden h-8 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-600 transition-all hover:bg-emerald-100 sm:flex"
+            title="Call now"
+          >
+            <Phone size={11} /> Call
+          </button>
+        )}
+        
+        {!isCompleted && !isCancelled && (
+           <button
+            onClick={onComplete}
+            className="hidden h-8 items-center justify-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-semibold text-brand-purple transition-all hover:bg-violet-100 sm:flex"
+            title="Mark complete"
+          >
+            <Check size={11} /> Done
+          </button>
         )}
 
-        <div className="relative">
+        {isCancelled && (
           <button
-            onClick={() => setMenuOpenId(menuOpenId === f.id ? null : f.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
+            onClick={onReactivate}
+            className="hidden h-8 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-600 transition-all hover:bg-amber-100 sm:flex"
+            title="Reactivate"
           >
-            <MoreVertical size={14} />
+            <RotateCcw size={11} /> Reactivate
           </button>
-          {menuOpenId === f.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-56 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                {!isCompleted && !isCancelled && (
-                  <>
-                    <MenuItem icon={Phone}         label="Call Now"        onClick={onCall} />
-                    <MenuItem icon={CheckCircle2}  label="Mark Complete"   onClick={onComplete} />
-                    <MenuItem icon={CalendarClock} label="Reschedule"      onClick={onReschedule} />
-                    <MenuItem icon={UserCheck}     label="Assign to Agent" onClick={onAssign} />
-                    <MenuItem icon={BellRing}      label="Create Reminder" onClick={onReminder} />
-                    <MenuItem icon={MessageSquare} label="Add Notes"       onClick={onNotes} />
-                    <div className="my-1 h-px bg-brand-lilac/60" />
-                    <MenuItem icon={UserX}         label="Cancel"          onClick={onCancel} />
-                    <div className="my-1 h-px bg-brand-lilac/60" />
-                  </>
-                )}
-                {(isCompleted || isMissed) && (
-                  <>
-                    <MenuItem icon={CalendarClock} label="Schedule Again" onClick={onReschedule} />
-                    <MenuItem icon={MessageSquare} label="Add Notes"      onClick={onNotes} />
-                    <div className="my-1 h-px bg-brand-lilac/60" />
-                  </>
-                )}
-                {isCancelled && (
-                  <>
-                    <MenuItem icon={RotateCcw}     label="Reactivate"   onClick={onReactivate} />
-                    <MenuItem icon={MessageSquare} label="Add Notes"    onClick={onNotes} />
-                    <div className="my-1 h-px bg-brand-lilac/60" />
-                  </>
-                )}
-                <MenuItem icon={Trash2} label="Delete" danger onClick={onDelete} />
-              </div>
-            </>
-          )}
-        </div>
+        )}
+
+        <button
+          onClick={onView}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
+          title="View details & notes"
+        >
+          <Eye size={12} /> View
+        </button>
+        
+        <button
+          onClick={() => onReschedule()}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
+          title="Edit / Reschedule"
+        >
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
@@ -2157,6 +2161,199 @@ function Toast({ message, type }) {
       }`}>
         {type === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
         {message}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FOLLOW-UP DETAIL DRAWER
+   ═══════════════════════════════════════════════════════════════ */
+function FollowUpDetailDrawer({
+  followUp: f, status, onClose, onCall, onComplete, onCancel, onReschedule,
+  onReactivate, onNotes, onReminder, onAssign, onDelete, onDeleteReminder,
+}) {
+  useLockBodyScroll();
+  const style = STATUS_STYLES[status] || STATUS_STYLES.Upcoming;
+  const StatusIcon = style.icon;
+  const isCompleted = status === 'Completed';
+  const isCancelled = status === 'Cancelled';
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+      <div className="h-full w-full max-w-lg overflow-y-auto overscroll-contain bg-white shadow-panel animate-slide-in-right">
+        {/* Header */}
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
+            <span className={`flex h-12 w-12 items-center justify-center rounded-xl border ${style.chip}`}>
+              <StatusIcon size={20} />
+            </span>
+            <div>
+              <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brand-magenta">Follow-Up Details</p>
+              <h3 className="font-display text-base font-bold text-brand-ink">{f.leadName}</h3>
+              <p className="text-[11px] text-brand-ink/50">{f.mobile}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-5 p-6">
+          {/* Status Strip */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${style.chip}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} /> {status}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-mist px-3 py-1.5 text-xs font-bold text-brand-ink/70">
+              <CalendarClock size={12} /> {f.date} at {f.time}
+            </span>
+            {f.reminders && f.reminders.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-600 ring-1 ring-amber-200">
+                <Bell size={12} /> {f.reminders.length} Reminder{f.reminders.length > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+
+          {/* Info Cards */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="card !p-4">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-brand-ink/40 mb-1">Agent</p>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-brand-magenta to-brand-purple text-[9px] font-bold text-white">
+                  {initials(f.agent)}
+                </span>
+                <p className="font-semibold text-sm text-brand-ink">{f.agent}</p>
+              </div>
+            </div>
+            <div className="card !p-4">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-brand-ink/40 mb-1">Scheduled</p>
+              <p className="font-semibold text-sm text-brand-ink">{f.date}</p>
+              <p className="font-mono text-xs text-brand-ink/60">{f.time}</p>
+            </div>
+          </div>
+
+          {/* Notes Section */}
+          <div className="card !p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="flex items-center gap-2 font-display text-sm font-semibold text-brand-ink">
+                <MessageSquare size={14} className="text-brand-magenta" /> Notes
+              </h4>
+              <button
+                onClick={onNotes}
+                className="rounded-lg border border-brand-lilac bg-white px-3 py-1 text-[11px] font-semibold text-brand-ink hover:bg-brand-lilac/40"
+              >
+                {f.notes ? 'Edit' : 'Add'}
+              </button>
+            </div>
+            {f.notes ? (
+              <p className="whitespace-pre-line rounded-lg bg-brand-mist/40 p-3 text-xs text-brand-ink/80">{f.notes}</p>
+            ) : (
+              <p className="text-xs italic text-brand-ink/40">No notes yet</p>
+            )}
+          </div>
+
+          {/* Reminders Section */}
+          <div className="card !p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="flex items-center gap-2 font-display text-sm font-semibold text-brand-ink">
+                <BellRing size={14} className="text-brand-magenta" /> Reminders
+              </h4>
+              <button
+                onClick={onReminder}
+                className="rounded-lg border border-brand-lilac bg-white px-3 py-1 text-[11px] font-semibold text-brand-ink hover:bg-brand-lilac/40"
+              >
+                Add
+              </button>
+            </div>
+            {f.reminders && f.reminders.length > 0 ? (
+              <ul className="space-y-1.5">
+                {f.reminders.map((r) => (
+                  <li key={r.id} className="flex items-center gap-2 rounded-lg border border-brand-lilac/60 bg-brand-mist/30 px-3 py-2">
+                    <Bell size={12} className="text-amber-500" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-brand-ink">
+                        {r.minutesBefore ? `${r.minutesBefore} min before` : 'Reminder'}
+                      </p>
+                      <p className="truncate text-[10px] text-brand-ink/50">
+                        {r.channel || 'in-app'}{r.message ? ` · "${r.message}"` : ''}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => onDeleteReminder(r.id)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs italic text-brand-ink/40">No reminders set</p>
+            )}
+          </div>
+
+          {/* Actions */}
+          <div className="grid grid-cols-2 gap-2">
+            {!isCompleted && !isCancelled && (
+              <>
+                <button
+                  onClick={onCall}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+                >
+                  <Phone size={16} /> Call Now
+                </button>
+                <button
+                  onClick={onComplete}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+                >
+                  <CheckCircle2 size={16} /> Mark Complete
+                </button>
+              </>
+            )}
+            {isCancelled && (
+              <button
+                onClick={onReactivate}
+                className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+              >
+                <RotateCcw size={16} /> Reactivate Follow-Up
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={onReschedule}
+              className="flex items-center justify-center gap-2 rounded-xl border border-brand-lilac bg-white py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/50"
+            >
+              <CalendarClock size={16} /> Reschedule
+            </button>
+            <button
+              onClick={onAssign}
+              className="flex items-center justify-center gap-2 rounded-xl border border-brand-lilac bg-white py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/50"
+            >
+              <UserCheck size={16} /> Reassign
+            </button>
+          </div>
+
+          {!isCompleted && !isCancelled && (
+            <button
+              onClick={onCancel}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-sm font-semibold text-amber-600 hover:bg-amber-100"
+            >
+              <UserX size={16} /> Cancel Follow-Up
+            </button>
+          )}
+
+          <div className="border-t border-brand-lilac/60 pt-4">
+            <button
+              onClick={onDelete}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-sm font-semibold text-rose-500 hover:bg-rose-100"
+            >
+              <Trash2 size={16} /> Delete Follow-Up
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

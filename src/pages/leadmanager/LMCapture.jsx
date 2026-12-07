@@ -109,7 +109,7 @@ const CSV_TEMPLATE = 'Name,Phone,Email,Source,Campaign,Project\nAsha Menon,+91 9
 
 /* Shared column template so the header and every row line up */
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_100px_215px]';
+  'grid items-center gap-4 grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_120px_215px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -544,40 +544,6 @@ export default function LMCapture({ view: initialView = 'all' }) {
           </div>
         </div>
 
-        {/* CHANNEL OVERVIEW (All view only) */}
-        {activeView === 'all' && (
-          <Panel title="Capture Channels" subtitle="Where your leads are coming from" icon={Radio}>
-            <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
-              {breakdown.map((c) => {
-                const Icon = c.icon;
-                return (
-                  <button
-                    key={c.key}
-                    type="button"
-                    onClick={() => setActiveView(c.key)}
-                    className="group/row rounded-xl p-2 text-left transition-colors hover:bg-brand-mist/60 focus:outline-none focus:ring-2 focus:ring-brand-magenta/30"
-                  >
-                    <div className="mb-1.5 flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 font-semibold text-brand-ink">
-                        <Icon size={13} className="text-brand-magenta" /> {c.label}
-                      </span>
-                      <span className="font-mono text-[10px] text-brand-ink/60">
-                        {c.count} · {c.pct}%
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-brand-lilac/50">
-                      <div
-                        className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS[c.tone]} transition-all duration-500`}
-                        style={{ width: `${c.pct}%` }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </Panel>
-        )}
-
         {/* CAPTURE FORM */}
         {isForm && (
           <CaptureForm
@@ -776,6 +742,40 @@ export default function LMCapture({ view: initialView = 'all' }) {
                 )}
               </div>
             )}
+          </Panel>
+        )}
+
+        {/* CHANNEL OVERVIEW (All view only) */}
+        {activeView === 'all' && (
+          <Panel title="Capture Channels" subtitle="Where your leads are coming from" icon={Radio}>
+            <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+              {breakdown.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => setActiveView(c.key)}
+                    className="group/row rounded-xl p-2 text-left transition-colors hover:bg-brand-mist/60 focus:outline-none focus:ring-2 focus:ring-brand-magenta/30"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-2 font-semibold text-brand-ink">
+                        <Icon size={13} className="text-brand-magenta" /> {c.label}
+                      </span>
+                      <span className="font-mono text-[10px] text-brand-ink/60">
+                        {c.count} · {c.pct}%
+                      </span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-brand-lilac/50">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS[c.tone]} transition-all duration-500`}
+                        style={{ width: `${c.pct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </Panel>
         )}
 
@@ -1131,7 +1131,7 @@ function LeadRow({ lead: l, selected, onToggle, onView, onEdit, onDelete }) {
 
       {/* Source */}
       <div className="min-w-0">
-        <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 ${TONES[ch.tone]}`}>
+        <span title={leadSource(l)} className={`inline-flex h-7 w-28 max-w-full items-center justify-center gap-1.5 rounded-full px-2 text-[10px] font-bold ring-1 ${TONES[ch.tone]}`}>
           <ChIcon size={11} className="shrink-0" />
           <span className="truncate">{leadSource(l)}</span>
         </span>
@@ -1139,7 +1139,7 @@ function LeadRow({ lead: l, selected, onToggle, onView, onEdit, onDelete }) {
 
       {/* Status */}
       <div>
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
+        <span className={`inline-flex h-7 w-28 items-center justify-center whitespace-nowrap rounded-full text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
           {meta.label}
         </span>
       </div>

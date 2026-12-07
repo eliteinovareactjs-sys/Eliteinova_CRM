@@ -6,7 +6,7 @@ import {
   Target, MessageSquare, Briefcase, Users, MapPin, Calendar, Layers, User,
   Flag, GitPullRequest, Sparkles, PhoneCall, ThumbsUp, Clock, BadgeCheck,
   TrendingUp, Trophy, PhoneOff, Hourglass, ThumbsDown, Ban, XCircle, Archive,
-  ArrowRight, ArrowRightCircle, Settings2, Grid3x3, List, UserPlus, Activity,
+  Pencil, Settings2, Grid3x3, List, UserPlus, Activity,
   Percent, Inbox,
 } from 'lucide-react';
 
@@ -79,7 +79,7 @@ const TONES = {
 };
 
 const LIST_GRID =
-  'grid items-center gap-4 grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_150px_110px]';
+  'grid items-center gap-4 grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_150px_150px]';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -165,21 +165,20 @@ export default function LMPipeline() {
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
-  const [selected, setSelected] = useState(() => new Set());
-  const [bulkStage, setBulkStage] = useState('');
   const [viewMode, setViewMode] = useState('list');
   const [viewingId, setViewingId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [showStageManager, setShowStageManager] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
     setLeads(seedLeads(activeWebsiteId));
-    setSelected(new Set());
     setViewingId(null);
+    setEditingId(null);
     setPage(1);
   }, [activeWebsiteId]);
-  useEffect(() => { setPage(1); setSelected(new Set()); }, [activeTab, search, priorityFilter, sourceFilter, agentFilter, sortBy, pageSize]);
+  useEffect(() => { setPage(1); }, [activeTab, search, priorityFilter, sourceFilter, agentFilter, sortBy, pageSize]);
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   const showToast = useCallback((msg, type = 'success') => {
@@ -260,46 +259,22 @@ export default function LMPipeline() {
   const startIdx = (safePage - 1) * pageSize;
   const endIdx = Math.min(safePage * pageSize, filtered.length);
   const pageRows = filtered.slice(startIdx, startIdx + pageSize);
-  const allOnPageSelected = pageRows.length > 0 && pageRows.every((l) => selected.has(l.id));
 
   /* ========== ACTIONS ========== */
-  const moveLead = useCallback((lead, stage) => {
-    if (lead.pipelineStage === stage) return;
-    setLeads((prev) => prev.map((l) => (
-      l.id === lead.id ? { ...l, pipelineStage: stage, stageUpdatedAt: new Date().toISOString() } : l
-    )));
-    const isBad = ALT_KEYS.includes(stage) && stage !== 'closed';
-    showToast(`${lead.name} moved to ${stageLabel(stage)}`, isBad ? 'error' : 'success');
-  }, [showToast, stageLabel]);
-
   const handleAgentChange = (lead, value) => {
     setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, assignedAgent: value || 'Unassigned' } : l)));
     showToast(value ? `${lead.name} assigned to ${value}` : `${lead.name} unassigned`);
   };
 
-  const toggleRow = (id) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-  const toggleAllOnPage = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allOnPageSelected) pageRows.forEach((l) => next.delete(l.id));
-      else pageRows.forEach((l) => next.add(l.id));
-      return next;
-    });
-  };
-
-  const handleBulkMove = () => {
-    if (!bulkStage || selected.size === 0) return;
-    const now = new Date().toISOString();
-    setLeads((prev) => prev.map((l) => (selected.has(l.id) ? { ...l, pipelineStage: bulkStage, stageUpdatedAt: now } : l)));
-    showToast(`${selected.size} lead${selected.size > 1 ? 's' : ''} moved to ${stageLabel(bulkStage)}`);
-    setSelected(new Set());
-    setBulkStage('');
+  const handleSaveLead = (lead, updates) => {
+    const stageChanged = updates.pipelineStage !== lead.pipelineStage;
+    setLeads((prev) => prev.map((l) => (
+      l.id === lead.id
+        ? { ...l, ...updates, ...(stageChanged ? { stageUpdatedAt: new Date().toISOString() } : {}) }
+        : l
+    )));
+    setEditingId(null);
+    showToast(`${updates.name} updated successfully`);
   };
 
   const handleSaveStages = (config) => {
@@ -313,6 +288,7 @@ export default function LMPipeline() {
   const filtersActive = search || priorityFilter !== 'all' || sourceFilter !== 'all' || agentFilter !== 'all';
 
   const viewingLead = viewingId ? leads.find((l) => l.id === viewingId) : null;
+  const editingLead = editingId ? leads.find((l) => l.id === editingId) : null;
 
   return (
     <div className="relative min-h-screen bg-gradient-to-b from-[#FDF8FE] via-white to-[#FBF3FF]">
@@ -469,42 +445,6 @@ export default function LMPipeline() {
             )}
           </div>
 
-          {/* Bulk bar */}
-          {selected.size > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-magenta/30 bg-gradient-to-r from-brand-magenta/[0.08] to-brand-purple/[0.06] px-4 py-2.5">
-              <span className="text-xs font-bold text-brand-ink">{selected.size} selected</span>
-              <select
-                value={bulkStage}
-                onChange={(e) => setBulkStage(e.target.value)}
-                aria-label="Move selected leads to stage"
-                className="rounded-full border border-brand-lilac bg-white px-3 py-1.5 text-xs font-semibold text-brand-ink focus:outline-none focus:ring-2 focus:ring-brand-magenta/30"
-              >
-                <option value="">Move to stage…</option>
-                <optgroup label="Main journey">
-                  {enabledMain.map((s) => <option key={s.key} value={s.key}>{stageLabel(s.key)}</option>)}
-                </optgroup>
-                <optgroup label="Alternative outcomes">
-                  {enabledAlt.map((s) => <option key={s.key} value={s.key}>{stageLabel(s.key)}</option>)}
-                </optgroup>
-              </select>
-              <button
-                type="button"
-                onClick={handleBulkMove}
-                disabled={!bulkStage}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ArrowRightCircle size={12} /> Move Leads
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelected(new Set())}
-                className="ml-auto text-xs font-semibold text-brand-ink/60 hover:text-brand-magenta"
-              >
-                Clear selection
-              </button>
-            </div>
-          )}
-
           {/* Content */}
           {filtered.length === 0 ? (
             <EmptyState message={filtersActive ? 'No leads match your filters' : `No leads in ${currentTabLabel.toLowerCase()} yet`} />
@@ -514,23 +454,15 @@ export default function LMPipeline() {
                 <LeadCard
                   key={l.id}
                   lead={l}
-                  stages={enabledAll}
                   stageLabel={stageLabel}
-                  onMove={(s) => moveLead(l, s)}
                   onView={() => setViewingId(l.id)}
+                  onEdit={() => setEditingId(l.id)}
                 />
               ))}
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-brand-lilac/70 bg-white">
               <div className={`${LIST_GRID} border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50`}>
-                <input
-                  type="checkbox"
-                  checked={allOnPageSelected}
-                  onChange={toggleAllOnPage}
-                  aria-label="Select all leads on this page"
-                  className="h-4 w-4 accent-[#E31C79]"
-                />
                 <span>Lead</span>
                 <span>Contact</span>
                 <span>Source</span>
@@ -542,12 +474,9 @@ export default function LMPipeline() {
                 <LeadRow
                   key={l.id}
                   lead={l}
-                  selected={selected}
-                  stages={enabledAll}
                   stageLabel={stageLabel}
-                  onToggle={toggleRow}
-                  onMove={(s) => moveLead(l, s)}
                   onView={() => setViewingId(l.id)}
+                  onEdit={() => setEditingId(l.id)}
                 />
               ))}
             </div>
@@ -600,11 +529,22 @@ export default function LMPipeline() {
             lead={viewingLead}
             agents={agents}
             mainStages={enabledMain}
-            altStages={enabledAlt}
             stageLabel={stageLabel}
             onClose={() => setViewingId(null)}
-            onMove={(stage) => moveLead(viewingLead, stage)}
             onAgentChange={(v) => handleAgentChange(viewingLead, v)}
+          />
+        )}
+
+        {editingLead && (
+          <EditLeadModal
+            lead={editingLead}
+            agents={agents}
+            sources={sources}
+            mainStages={enabledMain}
+            altStages={enabledAlt}
+            stageLabel={stageLabel}
+            onClose={() => setEditingId(null)}
+            onSave={(updates) => handleSaveLead(editingLead, updates)}
           />
         )}
 
@@ -624,31 +564,34 @@ export default function LMPipeline() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   STAGE SELECT (shared by row + card)
+   STAGE BADGE + ACTION BUTTONS (shared by row + card)
    ═══════════════════════════════════════════════════════════════ */
-function StageSelect({ lead, stages, stageLabel, onMove, className = '' }) {
+function StageBadge({ lead, stageLabel }) {
   const stage = STAGE_BY_KEY[lead.pipelineStage] || STAGE_BY_KEY.new;
   return (
-    <select
-      value={lead.pipelineStage}
-      onChange={(e) => onMove(e.target.value)}
-      aria-label={`Move ${lead.name} to stage`}
-      className={`w-full rounded-full px-2.5 py-1.5 text-[11px] font-bold ring-1 focus:outline-none focus:ring-2 focus:ring-brand-magenta/40 ${TONES[stage.tone].chip} ${className}`}
-    >
-      <optgroup label="Main journey">
-        {stages.filter((s) => MAIN_KEYS.includes(s.key)).map((s) => <option key={s.key} value={s.key}>{stageLabel(s.key)}</option>)}
-      </optgroup>
-      <optgroup label="Alternative outcomes">
-        {stages.filter((s) => ALT_KEYS.includes(s.key)).map((s) => <option key={s.key} value={s.key}>{stageLabel(s.key)}</option>)}
-      </optgroup>
-    </select>
+    <span title={stageLabel(stage.key)} className={`inline-flex h-8 w-32 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] font-bold ring-1 ${TONES[stage.tone].chip}`}>
+      <stage.icon size={11} className="shrink-0" /> <span className="truncate">{stageLabel(stage.key)}</span>
+    </span>
+  );
+}
+
+function ActionButtons({ onView, onEdit }) {
+  return (
+    <div className="flex items-center justify-end gap-1.5">
+      <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-3 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
+        <Eye size={12} /> View
+      </button>
+      <button type="button" onClick={onEdit} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-3 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110" title="Edit lead">
+        <Pencil size={12} /> Edit
+      </button>
+    </div>
   );
 }
 
 /* ═══════════════════════════════════════════════════════════════
    LEAD CARD (GRID)
    ═══════════════════════════════════════════════════════════════ */
-function LeadCard({ lead: l, stages, stageLabel, onMove, onView }) {
+function LeadCard({ lead: l, stageLabel, onView, onEdit }) {
   const ch = channelOf(l);
   const ChIcon = ch.icon;
   const prio = priorityMeta(l.priority);
@@ -684,11 +627,9 @@ function LeadCard({ lead: l, stages, stageLabel, onMove, onView }) {
           <p className="truncate font-display text-sm font-bold text-brand-ink">{formatDate(leadDate(l))}</p>
         </div>
 
-        <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-2">
-          <StageSelect lead={l} stages={stages} stageLabel={stageLabel} onMove={onMove} />
-          <button type="button" onClick={onView} className="flex h-8 items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white px-3 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
-            <Eye size={12} /> View
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <StageBadge lead={l} stageLabel={stageLabel} />
+          <ActionButtons onView={onView} onEdit={onEdit} />
         </div>
       </div>
     </div>
@@ -708,21 +649,12 @@ function InfoLine({ icon: Icon, label, value }) {
 /* ═══════════════════════════════════════════════════════════════
    LEAD ROW (LIST)
    ═══════════════════════════════════════════════════════════════ */
-function LeadRow({ lead: l, selected, stages, stageLabel, onToggle, onMove, onView }) {
+function LeadRow({ lead: l, stageLabel, onView, onEdit }) {
   const ch = channelOf(l);
   const ChIcon = ch.icon;
-  const isSelected = selected.has(l.id);
 
   return (
-    <div className={`${LIST_GRID} border-b border-brand-lilac/50 px-4 py-3 text-xs transition-colors last:border-b-0 hover:bg-brand-mist/50 ${isSelected ? 'bg-brand-magenta/[0.04]' : ''}`}>
-      <input
-        type="checkbox"
-        checked={isSelected}
-        onChange={() => onToggle(l.id)}
-        aria-label={`Select ${l.name}`}
-        className="h-4 w-4 accent-[#E31C79]"
-      />
-
+    <div className={`${LIST_GRID} border-b border-brand-lilac/50 px-4 py-3 text-xs transition-colors last:border-b-0 hover:bg-brand-mist/50`}>
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-[11px] font-bold text-white shadow-sm">
           {initials(l.name)}
@@ -746,14 +678,167 @@ function LeadRow({ lead: l, selected, stages, stageLabel, onToggle, onMove, onVi
       </div>
 
       <div>
-        <StageSelect lead={l} stages={stages} stageLabel={stageLabel} onMove={onMove} />
+        <StageBadge lead={l} stageLabel={stageLabel} />
       </div>
 
-      <div className="flex items-center justify-end">
-        <button type="button" onClick={onView} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta" title="View details">
-          <Eye size={12} /> View
-        </button>
+      <ActionButtons onView={onView} onEdit={onEdit} />
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EDIT LEAD MODAL — contact, lead details, stage and message
+   ═══════════════════════════════════════════════════════════════ */
+const INPUT_CLS = 'w-full rounded-xl border border-brand-lilac bg-white px-3 py-2.5 text-sm text-brand-ink placeholder:text-brand-ink/40 focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20';
+
+function Field({ label, className = '', children }) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function EditLeadModal({ lead, agents, sources, mainStages, altStages, stageLabel, onClose, onSave }) {
+  useLockBodyScroll();
+  const [form, setForm] = useState({
+    name: lead.name || '',
+    phone: String(leadPhone(lead)),
+    email: leadEmail(lead),
+    city: lead.city || '',
+    leadSource: lead.leadSource || 'Manual Entry',
+    campaign: lead.campaign || '',
+    project: lead.project || '',
+    priority: priorityMeta(lead.priority).value,
+    assignedAgent: isAssigned(lead) ? lead.assignedAgent : '',
+    pipelineStage: lead.pipelineStage,
+    notes: lead.notes || lead.message || '',
+  });
+  const [error, setError] = useState('');
+
+  const set = (key) => (e) => { setError(''); setForm((f) => ({ ...f, [key]: e.target.value })); };
+
+  const sourceOptions = Array.from(new Set([...Object.keys(SOURCE_ICONS), ...sources, form.leadSource])).sort();
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const validate = () => {
+    if (!form.name.trim()) return 'Name is required';
+    if (!form.phone.trim() && !form.email.trim()) return 'Add a phone number or an email';
+    if (form.phone.trim() && form.phone.replace(/\D/g, '').length < 7) return 'Enter a valid phone number';
+    if (form.email.trim() && !/^\S+@\S+\.\S+$/.test(form.email.trim())) return 'Enter a valid email address';
+    return '';
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const err = validate();
+    if (err) return setError(err);
+    onSave({
+      ...form,
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+      city: form.city.trim(),
+      campaign: form.campaign.trim(),
+      project: form.project.trim(),
+      assignedAgent: form.assignedAgent || 'Unassigned',
+      notes: form.notes.trim(),
+    });
+  };
+
+  const renderGroup = (title, stages) => stages.length > 0 && (
+    <div>
+      <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">{title}</p>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {stages.map((s) => (
+          <StageChip key={s.key} stage={s} label={stageLabel(s.key)} active={s.key === form.pipelineStage} onClick={() => setForm((f) => ({ ...f, pipelineStage: s.key }))} />
+        ))}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit lead">
+      <div className="absolute inset-0 bg-brand-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <form noValidate onSubmit={submit} className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-brand-lilac bg-white shadow-[0_24px_60px_-20px_rgba(139,47,214,0.45)]">
+        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-magenta to-brand-purple" />
+        <div className="flex items-center justify-between gap-3 border-b border-brand-lilac/70 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-[15px] font-bold text-brand-ink">Edit Lead</h2>
+            <p className="truncate text-[11px] text-brand-ink/50">{lead.name}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-brand-ink/50 hover:bg-brand-lilac/50 hover:text-brand-magenta">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="max-h-[70vh] space-y-6 overflow-y-auto overscroll-contain p-5">
+          <div className="space-y-3">
+            <DrawerHeading icon={User} title="Contact Details" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Name *"><input value={form.name} onChange={set('name')} placeholder="Full name" className={INPUT_CLS} autoFocus /></Field>
+              <Field label="Phone"><input value={form.phone} onChange={set('phone')} placeholder="+91 98765 43210" inputMode="tel" className={INPUT_CLS} /></Field>
+              <Field label="Email"><input type="email" value={form.email} onChange={set('email')} placeholder="name@email.com" className={INPUT_CLS} /></Field>
+              <Field label="City"><input value={form.city} onChange={set('city')} placeholder="City" className={INPUT_CLS} /></Field>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <DrawerHeading icon={Briefcase} title="Lead Details" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Source">
+                <select value={form.leadSource} onChange={set('leadSource')} className={INPUT_CLS}>
+                  {sourceOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field label="Campaign"><input value={form.campaign} onChange={set('campaign')} placeholder="Campaign name" className={INPUT_CLS} /></Field>
+              <Field label="Project"><input value={form.project} onChange={set('project')} placeholder="Project name" className={INPUT_CLS} /></Field>
+              <Field label="Priority">
+                <select value={form.priority} onChange={set('priority')} className={INPUT_CLS}>
+                  {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </Field>
+              <Field label="Assigned agent" className="sm:col-span-2">
+                <select value={form.assignedAgent} onChange={set('assignedAgent')} className={INPUT_CLS}>
+                  <option value="">Unassigned</option>
+                  {agents.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
+                </select>
+              </Field>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <DrawerHeading icon={GitPullRequest} title="Stage" />
+            {renderGroup('Main journey', mainStages)}
+            {renderGroup('Alternative outcomes', altStages)}
+          </div>
+
+          <div className="space-y-3">
+            <DrawerHeading icon={MessageSquare} title="Message" />
+            <textarea value={form.notes} onChange={set('notes')} rows={4} aria-label="Message" placeholder="Write a message or note about this lead…" className={`${INPUT_CLS} resize-none`} />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-brand-lilac/70 bg-brand-mist/40 px-5 py-3">
+          {error && (
+            <p role="alert" className="mr-auto flex items-center gap-1.5 text-xs font-semibold text-rose-600">
+              <AlertCircle size={13} /> {error}
+            </p>
+          )}
+          <button type="button" onClick={onClose} className="rounded-full border border-brand-lilac bg-white px-4 py-2 text-xs font-semibold text-brand-ink/70 hover:border-brand-magenta/40">
+            Cancel
+          </button>
+          <button type="submit" className="rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-5 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]">
+            Save Changes
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -885,12 +970,11 @@ function StageManagerModal({ config, counts, onClose, onSave }) {
 /* ═══════════════════════════════════════════════════════════════
    LEAD DETAIL DRAWER
    ═══════════════════════════════════════════════════════════════ */
-function LeadDetailDrawer({ lead: l, agents, mainStages, altStages, stageLabel, onClose, onMove, onAgentChange }) {
+function LeadDetailDrawer({ lead: l, agents, mainStages, stageLabel, onClose, onAgentChange }) {
   const stage = STAGE_BY_KEY[l.pipelineStage] || STAGE_BY_KEY.new;
   const prio = priorityMeta(l.priority);
   const ch = channelOf(l);
   const mainIdx = MAIN_KEYS.indexOf(l.pipelineStage);
-  const nextMain = mainIdx >= 0 ? mainStages.find((s) => MAIN_KEYS.indexOf(s.key) > mainIdx) : null;
 
   useLockBodyScroll();
   useEffect(() => {
@@ -940,25 +1024,25 @@ function LeadDetailDrawer({ lead: l, agents, mainStages, altStages, stageLabel, 
                 const current = s.key === l.pipelineStage;
                 return (
                   <li key={s.key}>
-                    <button type="button" onClick={() => onMove(s.key)} title={`Move to ${stageLabel(s.key)}`} className="flex w-full flex-col items-center gap-1">
+                    <div className="flex w-full flex-col items-center gap-1">
                       <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-all ${
                         current ? 'border-brand-magenta bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-md'
                         : done ? 'border-brand-magenta bg-brand-magenta/10 text-brand-magenta'
-                        : 'border-brand-lilac bg-white text-brand-ink/40 hover:border-brand-magenta/40'
+                        : 'border-brand-lilac bg-white text-brand-ink/40'
                       }`}>
                         {done ? <CheckCircle2 size={15} /> : <s.icon size={14} />}
                       </span>
                       <span className={`w-full truncate text-center text-[10px] font-semibold ${current ? 'text-brand-magenta' : 'text-brand-ink/50'}`}>
                         {stageLabel(s.key)}
                       </span>
-                    </button>
+                    </div>
                   </li>
                 );
               })}
             </ol>
             {mainIdx < 0 && (
               <p className="mt-3 rounded-xl border border-brand-lilac/60 bg-brand-mist/40 px-3 py-2 text-[11px] text-brand-ink/60">
-                This lead is in an alternative outcome. Move it back into the main journey to re-engage.
+                This lead is in an alternative outcome. Use Edit to move it back into the main journey.
               </p>
             )}
           </div>
@@ -994,36 +1078,8 @@ function LeadDetailDrawer({ lead: l, agents, mainStages, altStages, stageLabel, 
           </div>
 
           <div className="card !p-5">
-            <DrawerHeading icon={ArrowRightCircle} title="Lead Movement" />
-            <div className="mt-3 space-y-4">
-              {nextMain && (
-                <button
-                  type="button"
-                  onClick={() => onMove(nextMain.key)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-xs font-semibold text-white shadow-card hover:brightness-110"
-                >
-                  Advance to {stageLabel(nextMain.key)} <ArrowRight size={13} />
-                </button>
-              )}
-
-              <div>
-                <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">Move to stage</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {mainStages.map((s) => (
-                    <StageChip key={s.key} stage={s} label={stageLabel(s.key)} active={s.key === l.pipelineStage} onClick={() => onMove(s.key)} />
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">Alternative outcome</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {altStages.map((s) => (
-                    <StageChip key={s.key} stage={s} label={stageLabel(s.key)} active={s.key === l.pipelineStage} onClick={() => onMove(s.key)} />
-                  ))}
-                </div>
-              </div>
-
+            <DrawerHeading icon={UserPlus} title="Assignment" />
+            <div className="mt-3">
               <label className="block">
                 <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">Assigned agent</span>
                 <select
@@ -1038,10 +1094,10 @@ function LeadDetailDrawer({ lead: l, agents, mainStages, altStages, stageLabel, 
             </div>
           </div>
 
-          {l.notes && (
+          {(l.notes || l.message) && (
             <div className="card !p-5">
-              <DrawerHeading icon={MessageSquare} title="Notes" />
-              <p className="mt-3 whitespace-pre-line rounded-xl border border-brand-lilac/60 bg-brand-mist/40 p-3 text-sm text-brand-ink/80">{l.notes}</p>
+              <DrawerHeading icon={MessageSquare} title="Message" />
+              <p className="mt-3 whitespace-pre-line rounded-xl border border-brand-lilac/60 bg-brand-mist/40 p-3 text-sm text-brand-ink/80">{l.notes ?? l.message}</p>
             </div>
           )}
 
@@ -1073,7 +1129,7 @@ function StageChip({ stage, label, active, onClick }) {
       onClick={onClick}
       disabled={active}
       aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${
+      className={`inline-flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[11px] font-bold transition-all ${
         active ? `${TONES[stage.tone].soft} cursor-default ring-2 ring-brand-magenta/30` : 'border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
       }`}
     >

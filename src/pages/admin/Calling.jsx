@@ -235,6 +235,7 @@ export default function Calling() {
   const [playingRecording, setPlayingRecording] = useState(null);
   const [editingNotes, setEditingNotes] = useState(null);
   const [editingDisposition, setEditingDisposition] = useState(null);
+  const [editingCall, setEditingCall] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   const [allCalls, setAllCalls] = useState(() =>
@@ -286,6 +287,12 @@ export default function Calling() {
     logCallUpdate(callId, { disposition });
     showToast('Disposition updated');
     setEditingDisposition(null);
+  };
+
+  const handleEditCallSubmit = (callId, updatedData) => {
+    logCallUpdate(callId, updatedData);
+    showToast('Call details updated');
+    setEditingCall(null);
   };
 
   const handleDeleteCall = (id, name) => {
@@ -610,6 +617,7 @@ export default function Calling() {
             onCallback={handleConvertToCallback}
             onAddToQueue={handleAddToQueue}
             onDelete={(c) => handleDeleteCall(c.id, c.customer)}
+            onEdit={(c) => setEditingCall(c)}
             showToast={showToast}
           />
         )}
@@ -732,6 +740,14 @@ export default function Calling() {
           />
         )}
 
+        {editingCall && (
+          <EditCallModal
+            call={editingCall}
+            onClose={() => setEditingCall(null)}
+            onSave={(data) => handleEditCallSubmit(editingCall.id, data)}
+          />
+        )}
+
         {confirmDelete && (
           <ConfirmDialog
             title={`Remove ${confirmDelete.kind}?`}
@@ -835,7 +851,7 @@ function CallsListTab({
   statusOpen, setStatusOpen,
   agentOpen, setAgentOpen,
   hasFilters, onClearFilters,
-  onView, onPlay, onNote, onDisposition, onCallback, onAddToQueue, onDelete,
+  onView, onPlay, onNote, onDisposition, onCallback, onAddToQueue, onDelete, onEdit,
   showToast,
 }) {
   const [menuOpenId, setMenuOpenId] = useState(null);
@@ -890,20 +906,23 @@ function CallsListTab({
         <EmptyState hasFilters={hasFilters} onClear={onClearFilters} />
       ) : (
         <div className="space-y-2">
+          {/* Table Header */}
+          <div className="hidden sm:flex items-center gap-4 px-4 py-2 mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-ink/40">
+            <div className="w-10 shrink-0"></div>
+            <div className="w-[180px] shrink-0">Customer</div>
+            <div className="w-[100px] shrink-0">Agent</div>
+            <div className="w-[120px] shrink-0 text-center">Disposition</div>
+            <div className="w-[80px] shrink-0 text-center">Duration</div>
+            <div className="w-[100px] shrink-0 text-right">Date</div>
+            <div className="ml-auto w-[160px] shrink-0 text-right">Actions</div>
+          </div>
+          
           {pg.pageItems.map((call) => (
             <CallRow
               key={call.id}
               call={call}
-              menuOpenId={menuOpenId}
-              setMenuOpenId={setMenuOpenId}
               onView={() => onView(call)}
-              onPlay={() => onPlay(call)}
-              onNote={() => onNote(call)}
-              onDisposition={() => onDisposition(call)}
-              onCallback={() => onCallback(call)}
-              onAddToQueue={() => onAddToQueue(call)}
-              onDelete={() => onDelete(call)}
-              onCopy={() => { navigator.clipboard?.writeText(call.mobile); showToast?.('Number copied'); }}
+              onEdit={() => onEdit(call)}
             />
           ))}
         </div>
@@ -922,15 +941,17 @@ function CallsListTab({
   );
 }
 
-function CallRow({ call, menuOpenId, setMenuOpenId, onView, onPlay, onNote, onDisposition, onCallback, onAddToQueue, onDelete, onCopy }) {
+function CallRow({ call, onView, onEdit }) {
   const isMissed = call.status === 'missed';
   const isConnected = call.status === 'connected';
   const isAbandoned = call.status === 'abandoned';
 
   return (
-    <div className={`group relative flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border-2 bg-white px-3 py-3 transition-all hover:shadow-md sm:flex-nowrap sm:gap-4 sm:px-4 ${
+    <div className={`group relative flex flex-wrap items-center gap-4 overflow-visible rounded-xl border-2 bg-white px-4 py-3 transition-all hover:shadow-md sm:flex-nowrap ${
       isMissed || isAbandoned ? 'border-rose-200 hover:border-rose-300' : 'border-brand-lilac/70 hover:border-brand-magenta/40'
     }`}>
+      
+      {/* Icon */}
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
         isAbandoned ? 'bg-amber-50 text-amber-600'
         : isMissed ? 'bg-rose-50 text-rose-500'
@@ -943,73 +964,54 @@ function CallRow({ call, menuOpenId, setMenuOpenId, onView, onPlay, onNote, onDi
          : <PhoneOutgoing size={16} />}
       </span>
 
-      <button onClick={onView} className="min-w-0 flex-1 text-left">
+      {/* Customer (Fixed Width) */}
+      <button onClick={onView} className="w-[180px] shrink-0 text-left min-w-0">
         <p className="truncate text-sm font-semibold text-brand-ink group-hover:text-brand-magenta">
           {call.customer}
         </p>
         <p className="truncate text-xs text-brand-ink/50">{call.mobile}</p>
       </button>
 
-      <div className="hidden shrink-0 text-xs md:block">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-brand-ink/40">Agent</p>
-        <p className="font-semibold text-brand-ink/70">{call.agent}</p>
+      {/* Agent (Fixed Width) */}
+      <div className="hidden w-[100px] shrink-0 text-xs md:block min-w-0">
+        <p className="truncate text-[11px] text-brand-ink/50">{call.agent}</p>
       </div>
 
-      {call.disposition && (
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${DISPOSITION_COLORS[call.disposition] || 'bg-gray-100 text-gray-600'}`}>
-          {call.disposition}
-        </span>
-      )}
+      {/* Disposition (Fixed Width, Centered) */}
+      <div className="w-[120px] shrink-0 flex justify-center">
+        {call.disposition ? (
+          <span className={`inline-flex w-full items-center justify-center rounded-full px-2.5 py-1 text-[10px] font-bold ${DISPOSITION_COLORS[call.disposition] || 'bg-gray-100 text-gray-600'}`}>
+            {call.disposition}
+          </span>
+        ) : <span className="text-xs text-brand-ink/30">-</span>}
+      </div>
 
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-mist px-2.5 py-1 font-mono text-[10px] font-semibold text-brand-ink/60">
+      {/* Duration (Fixed Width, Centered) */}
+      <div className="flex w-[80px] shrink-0 items-center justify-center gap-1 rounded-full bg-brand-mist py-1 font-mono text-[10px] font-semibold text-brand-ink/60">
         <Clock size={10} /> {call.duration}
+      </div>
+
+      {/* Date (Fixed Width, Right Aligned) */}
+      <span className="hidden w-[100px] shrink-0 text-right font-mono text-[10px] text-brand-ink/40 lg:block">
+        {call.date}
       </span>
 
-      <span className="hidden shrink-0 font-mono text-[10px] text-brand-ink/40 lg:block">{call.date}</span>
-
-      <div className="flex shrink-0 items-center gap-1">
+      {/* Actions (Right Aligned Fixed Width) */}
+      <div className="ml-auto flex w-[160px] shrink-0 items-center justify-end gap-1.5">
         <button
           onClick={onView}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
-          title="View"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
+          title="View details and recording"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
-        {isConnected && (
-          <button
-            onClick={onPlay}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-card hover:brightness-110"
-            title="Play recording"
-          >
-            <Play size={12} fill="currentColor" />
-          </button>
-        )}
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpenId(menuOpenId === call.id ? null : call.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 hover:bg-brand-lilac"
-            title="More actions"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === call.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem icon={Eye}           label="View Details"      onClick={() => { onView(); setMenuOpenId(null); }} />
-                <MenuItem icon={StickyNote}    label="Add / Edit Note"   onClick={() => { onNote(); setMenuOpenId(null); }} />
-                <MenuItem icon={TrendingUp}    label="Set Disposition"   onClick={() => { onDisposition(); setMenuOpenId(null); }} />
-                <MenuItem icon={Copy}          label="Copy Number"       onClick={() => { onCopy(); setMenuOpenId(null); }} />
-                {(isMissed || isAbandoned) && (
-                  <MenuItem icon={Repeat}      label="Schedule Callback" onClick={() => { onCallback(); setMenuOpenId(null); }} />
-                )}
-                <MenuItem icon={ListChecks}    label="Add to Queue"      onClick={() => { onAddToQueue(); setMenuOpenId(null); }} />
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem icon={Trash2}        label="Delete Record"     danger onClick={() => { onDelete(); setMenuOpenId(null); }} />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          onClick={() => onEdit(call)}
+          className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-magenta to-brand-purple px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
+          title="Edit call details"
+        >
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
@@ -2153,5 +2155,94 @@ function Toast({ message, type }) {
         {message}
       </div>
     </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EDIT CALL MODAL
+   ═══════════════════════════════════════════════════════════════ */
+function EditCallModal({ call, onClose, onSave }) {
+  const [form, setForm] = useState({
+    customer: call.customer || '',
+    mobile: call.mobile || '',
+    status: call.status || 'connected',
+    disposition: call.disposition || '',
+    notes: call.notes || '',
+  });
+  const [error, setError] = useState('');
+
+  const handleSubmit = () => {
+    if (!form.customer.trim()) { setError('Customer name is required'); return; }
+    if (!/^\d{10}$/.test(form.mobile)) { setError('Mobile must be 10 digits'); return; }
+    onSave(form);
+  };
+
+  return (
+    <ModalShell title="Edit Call Details" subtitle={`Call ID: ${call.id}`} onClose={onClose}>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Customer Name" value={form.customer} onChange={(v) => { setForm({ ...form, customer: v }); setError(''); }} placeholder="e.g. John Doe" />
+          <Field label="Mobile Number" value={form.mobile} onChange={(v) => setForm({ ...form, mobile: v.replace(/\D/g, '').slice(0, 10) })} placeholder="10-digit number" />
+        </div>
+        
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
+            >
+              <option value="connected">Connected</option>
+              <option value="missed">Missed</option>
+              <option value="abandoned">Abandoned</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Disposition</label>
+            <select
+              value={form.disposition}
+              onChange={(e) => setForm({ ...form, disposition: e.target.value })}
+              className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
+            >
+              <option value="">-- Select --</option>
+              {DISPOSITION_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold text-brand-ink/70">Notes</label>
+          <textarea
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            rows={3}
+            placeholder="Add call notes..."
+            className="w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
+          />
+        </div>
+
+        {error && (
+          <div className="flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />{error}
+          </div>
+        )}
+
+        <div className="flex gap-2 pt-2">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-brand-lilac py-2.5 text-sm font-semibold text-brand-ink hover:bg-brand-lilac/40">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-sm font-semibold text-white shadow-card hover:brightness-110"
+          >
+            <Save size={14} /> Save Changes
+          </button>
+        </div>
+      </div>
+    </ModalShell>
   );
 }

@@ -507,6 +507,17 @@ export default function Calling() {
         </div>
       ) : (
         <div className="space-y-2">
+          {/* Table Header */}
+          <div className="hidden sm:flex items-center gap-4 px-4 py-2 mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-ink/40">
+            <div className="w-10 shrink-0"></div>
+            <div className="w-[180px] shrink-0">Customer</div>
+            {isSuperAdmin && <div className="w-[120px] shrink-0">Project</div>}
+            <div className="w-[110px] shrink-0">Agent</div>
+            <div className="w-[100px] shrink-0 text-center">Disposition</div>
+            <div className="w-[80px] shrink-0 text-center">Duration</div>
+            <div className="ml-auto w-[160px] shrink-0 text-right">Actions</div>
+          </div>
+          
           {scopedCalls.map((call) => (
             <CallRow
               key={call.id}
@@ -725,20 +736,19 @@ function CallRow({
   isSuperAdmin,
   onView,
   onPlay,
-  menuOpenId,
-  setMenuOpenId,
 }) {
   const isMissed = call.status === 'missed';
   const isConnected = call.status === 'connected';
 
   return (
     <div
-      className={`group relative flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border-2 bg-white px-3 py-3 transition-all hover:shadow-md sm:flex-nowrap sm:gap-4 sm:px-4 ${
+      className={`group relative flex flex-wrap items-center gap-4 overflow-visible rounded-xl border-2 bg-white px-4 py-3 transition-all hover:shadow-md sm:flex-nowrap ${
         isMissed
           ? 'border-rose-200 hover:border-rose-300'
           : 'border-brand-lilac/70 hover:border-brand-purple/40'
       }`}
     >
+      {/* Icon */}
       <span
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
           isMissed
@@ -757,7 +767,8 @@ function CallRow({
         )}
       </span>
 
-      <div className="min-w-0 flex-1">
+      {/* Customer (Fixed Width) */}
+      <div className="w-[180px] shrink-0 min-w-0">
         <p className="truncate text-sm font-semibold text-brand-ink">
           {call.customer}
         </p>
@@ -766,117 +777,70 @@ function CallRow({
         </p>
       </div>
 
+      {/* Project (Fixed Width) */}
       {isSuperAdmin && (
-        <div className="hidden shrink-0 text-xs md:block">
+        <div className="hidden w-[120px] shrink-0 text-xs md:block min-w-0">
           <p className="flex items-center gap-1 text-brand-ink/40">
             <Building2 size={10} /> Project
           </p>
-          <p className="font-semibold text-brand-ink/70">
+          <p className="truncate font-semibold text-brand-ink/70">
             {projectName(call.projectId)}
           </p>
         </div>
       )}
 
-      <div className="hidden shrink-0 text-xs md:block">
+      {/* Agent (Fixed Width) */}
+      <div className="hidden w-[110px] shrink-0 text-xs md:block min-w-0">
         <p className="flex items-center gap-1 text-brand-ink/40">
           <UserIcon size={10} /> Agent
         </p>
-        <p className="font-semibold text-brand-ink/70">
+        <p className="truncate font-semibold text-brand-ink/70">
           {agentName(call.agentId) !== call.agentId
             ? agentName(call.agentId)
             : call.agent}
         </p>
       </div>
 
-      <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
-          isConnected
-            ? 'bg-emerald-100 text-emerald-600'
-            : isMissed
-            ? 'bg-rose-100 text-rose-600'
-            : 'bg-amber-100 text-amber-600'
-        }`}
-      >
-        {call.disposition || call.status}
-      </span>
-
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-brand-mist px-2.5 py-1 text-[10px] font-semibold text-brand-ink/60">
-        <Clock size={10} /> {call.duration}
-      </span>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          onClick={onView}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple sm:flex"
-          title="View details"
+      {/* Disposition (Fixed Width, Centered) */}
+      <div className="w-[100px] shrink-0 flex justify-center">
+        <span
+          className={`inline-flex w-full items-center justify-center rounded-full px-2.5 py-1 text-[10px] font-bold ${
+            isConnected
+              ? 'bg-emerald-100 text-emerald-600'
+              : isMissed
+              ? 'bg-rose-100 text-rose-600'
+              : 'bg-amber-100 text-amber-600'
+          }`}
         >
-          <Eye size={13} />
-        </button>
+          {call.disposition || call.status}
+        </span>
+      </div>
+
+      {/* Duration (Fixed Width, Centered) */}
+      <div className="flex w-[80px] shrink-0 items-center justify-center gap-1 rounded-full bg-brand-mist py-1 font-mono text-[10px] font-semibold text-brand-ink/60">
+        <Clock size={10} /> {call.duration}
+      </div>
+
+      {/* Actions (Right Aligned) */}
+      <div className="ml-auto flex w-[160px] shrink-0 items-center justify-end gap-1.5">
 
         {isConnected && (
           <button
             onClick={onPlay}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-purple to-brand-magenta text-white shadow-card"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-purple to-brand-magenta px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
             title="Play recording"
           >
-            <Play size={12} fill="currentColor" />
+            <Play size={12} fill="currentColor" /> Play
           </button>
         )}
 
-        <div className="relative">
-          <button
-            onClick={() =>
-              setMenuOpenId(menuOpenId === call.id ? null : call.id)
-            }
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === call.id && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMenuOpenId(null)}
-              />
-              <div className="absolute right-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem
-                  icon={Eye}
-                  label="View Details"
-                  onClick={() => {
-                    onView();
-                    setMenuOpenId(null);
-                  }}
-                />
-                {isConnected && (
-                  <MenuItem
-                    icon={Play}
-                    label="Play Recording"
-                    onClick={() => {
-                      onPlay();
-                      setMenuOpenId(null);
-                    }}
-                  />
-                )}
-                <MenuItem
-                  icon={Phone}
-                  label="Call Back"
-                  onClick={() => {
-                    window.location.href = `tel:${call.mobile}`;
-                    setMenuOpenId(null);
-                  }}
-                />
-                <MenuItem
-                  icon={Copy}
-                  label="Copy Number"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(call.mobile);
-                    setMenuOpenId(null);
-                  }}
-                />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          onClick={onView}
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          title="View details"
+        >
+          <Eye size={12} /> View
+        </button>
       </div>
     </div>
   );

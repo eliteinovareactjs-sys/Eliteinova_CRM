@@ -1988,7 +1988,7 @@ function Avatar({ name, size = 'md' }) {
 function StatusChip({ status, large = false }) {
   const s = status || 'Fresh';
   return (
-    <span className={`inline-flex shrink-0 rounded-full font-bold uppercase ring-1 ${TONES[STATUS_TONES[s] || 'slate']} ${large ? 'px-3 py-1.5 text-xs' : 'px-2.5 py-1 text-[10px]'}`}>
+    <span className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-bold uppercase ring-1 ${TONES[STATUS_TONES[s] || 'slate']} ${large ? 'h-8 w-32 text-xs' : 'h-7 w-24 text-[10px]'}`}>
       {s}
     </span>
   );
