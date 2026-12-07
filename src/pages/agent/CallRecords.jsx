@@ -450,6 +450,7 @@ export default function CallRecords() {
   const [showNewLead, setShowNewLead]           = useState(null);
   const [showFollowUp, setShowFollowUp]         = useState(null);
   const [showRetry, setShowRetry]               = useState(null);
+  const [editRecord, setEditRecord]             = useState(null);
   const [toast, setToast]                       = useState(null);
   const [expandedCustomer, setExpandedCustomer] = useState(null);
   const [selectedIds, setSelectedIds]           = useState([]);
@@ -726,6 +727,15 @@ export default function CallRecords() {
     );
     setShowRetry(null);
     showToast(`Retry scheduled in ${minutes} min`);
+  };
+
+  const handleSaveEdit = (record, changes, next) => {
+    const updated = { ...record, ...changes };
+    setRecords((prev) => prev.map((r) => (r.id === record.id ? { ...r, ...changes } : r)));
+    setEditRecord(null);
+    if (next === 'snooze') setShowRetry(updated);
+    else if (next === 'followup') setShowFollowUp(updated);
+    else showToast('Call updated');
   };
 
   /* ---------- INBOUND SIMULATION ---------- */
@@ -1134,6 +1144,7 @@ export default function CallRecords() {
                   (r) => r.customer === record.customer && r.id !== record.id
                 )}
                 onView={() => setSelectedRecord(record)}
+                onEdit={() => setEditRecord(record)}
                 onCall={() => handleStartCall({ ...record, direction: 'outbound' })}
                 onFollowUp={() => setShowFollowUp(record)}
                 onRetry={() => setShowRetry(record)}
@@ -1207,6 +1218,14 @@ export default function CallRecords() {
             record={showDisposition}
             onClose={() => setShowDisposition(null)}
             onSave={handleSaveDisposition}
+          />
+        )}
+
+        {editRecord && (
+          <EditCallModal
+            record={editRecord}
+            onClose={() => setEditRecord(null)}
+            onSave={handleSaveEdit}
           />
         )}
 
@@ -1493,7 +1512,7 @@ function MissedCallRecovery({ records, onCall, onRetry, onView }) {
 function CallRecordRow({
   record, selected, expanded, siblingRecords,
   onToggleSelect, onToggleExpand,
-  onView, onCall, onFollowUp, onRetry, onViewLead,
+  onView, onEdit, onCall, onFollowUp, onRetry, onViewLead,
 }) {
   const isMissed = record.status === 'missed';
   const isInbound = record.type === 'inbound';
@@ -1526,7 +1545,7 @@ function CallRecordRow({
         isMissed ? 'border-rose-200/70' : 'border-brand-lilac/70 hover:border-brand-magenta/40'
       } ${selected ? 'ring-2 ring-brand-magenta/30' : ''}`}
     >
-      <div className="flex flex-wrap items-center gap-3 px-3 py-3 sm:flex-nowrap sm:gap-4 sm:px-4">
+            <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
         <input
           type="checkbox"
           checked={selected}
@@ -1539,9 +1558,10 @@ function CallRecordRow({
           <Icon size={16} />
         </span>
 
+        {/* Customer: always three lines, so every row has the same height */}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-sm font-semibold text-brand-ink">{record.customer}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-semibold text-brand-ink" title={record.customer}>{record.customer}</p>
             {record.priority && (
               <span
                 className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
@@ -1551,112 +1571,86 @@ function CallRecordRow({
                 {record.priority}
               </span>
             )}
+          </div>
+          <p
+            className="truncate text-xs text-brand-ink/50"
+            title={[record.mobile, record.campaign, record.purpose].filter(Boolean).join(' · ')}
+          >
+            {[record.mobile, record.campaign, record.purpose].filter(Boolean).join(' · ')}
+          </p>
+          <div className="mt-1 flex h-4 items-center gap-1.5 overflow-hidden whitespace-nowrap">
             {record.leadId && record.leadId !== '—' && (
-              <span className="hidden shrink-0 rounded-full bg-brand-mist px-2 py-0.5 text-[9px] font-mono font-semibold text-brand-ink/60 sm:inline-block">
+              <span className="shrink-0 rounded-full bg-brand-mist px-2 font-mono text-[9px] font-semibold text-brand-ink/60">
                 {record.leadId}
               </span>
             )}
-            {isMissed && (
-              <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-bold text-rose-500 ring-1 ring-rose-200">
-                Missed {timeAgo(record.at)}
-              </span>
-            )}
-            {!isMissed && (
-              <span className="shrink-0 rounded-full bg-brand-mist px-2 py-0.5 text-[9px] font-semibold text-brand-ink/50">
-                {timeAgo(record.at)}
-              </span>
-            )}
+            <span className={`shrink-0 rounded-full px-2 text-[9px] font-semibold ${isMissed ? 'bg-rose-50 text-rose-500' : 'bg-brand-mist text-brand-ink/50'}`}>
+              {isMissed ? 'Missed ' : ''}{timeAgo(record.at)}
+            </span>
             {nextContactTone && (
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${nextContactTone}`}>
+              <span className={`shrink-0 rounded-full px-2 text-[9px] font-bold ${nextContactTone}`}>
                 <CalendarClock size={9} className="inline" /> {nextContact.label}
               </span>
             )}
           </div>
-          <p className="truncate text-xs text-brand-ink/50">
-            {record.mobile}
-            {record.campaign ? ` · ${record.campaign}` : ''}
-            {record.purpose ? ` · ${record.purpose}` : ''}
-          </p>
         </div>
 
-        <div className="hidden shrink-0 text-xs lg:block">
+        {/* Duration */}
+        <div className="hidden w-16 shrink-0 text-xs lg:block">
           <p className="flex items-center gap-1 text-brand-ink/40">
             <Clock size={10} /> Duration
           </p>
           <p className="font-mono font-semibold text-brand-ink/70">{record.duration}</p>
         </div>
 
-        <div className="hidden shrink-0 text-xs md:block">
-          <p className="flex items-center gap-1 text-brand-ink/40">
-            <Tag size={10} /> Outcome
+        {/* Outcome + next action */}
+        <div className="hidden w-40 shrink-0 flex-col items-center gap-1 md:flex">
+          <p className="w-full truncate text-center text-xs font-semibold text-brand-ink/70" title={record.outcome}>
+            {record.outcome || '—'}
           </p>
-          <p className="font-semibold text-brand-ink/70">{record.outcome || '—'}</p>
+          <span
+            title={action.reason}
+            className={`inline-flex h-6 w-36 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[10px] font-bold ring-1 ${actionTone}`}
+          >
+            <ActionIcon size={10} /> {action.label}
+          </span>
         </div>
 
+        {/* Status */}
         <span
-          title={action.reason}
-          className={`hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ring-1 sm:inline-flex ${actionTone}`}
-        >
-          <ActionIcon size={10} /> {action.label}
-        </span>
-
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${
+          className={`hidden h-7 w-20 shrink-0 items-center justify-center rounded-full text-[10px] font-bold capitalize sm:inline-flex ${
             STATUS_STYLES[record.status] || STATUS_STYLES.failed
           }`}
         >
           {record.status}
         </span>
 
-        <div className="flex shrink-0 items-center gap-1">
+               {/* Actions */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
-            onClick={onViewLead}
-            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta sm:flex"
-            title="View Lead"
-          >
-            <Users size={13} />
-          </button>
-          <button
+            type="button"
             onClick={onView}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
-            title="View call"
+            className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
           >
-            <Eye size={13} />
+            <Eye size={12} /> View
           </button>
-          {(isMissed || record.outcome === 'No Answer' || record.outcome === 'Busy') && (
-            <button
-              onClick={onRetry}
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 transition-all hover:bg-amber-100 sm:flex"
-              title="Schedule retry"
-            >
-              <Clock size={12} />
-            </button>
-          )}
-          {(isMissed || record.outcome === 'No Answer' || record.outcome === 'Call Back') && (
-            <button
-              onClick={onFollowUp}
-              className="hidden h-8 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta sm:flex"
-              title="Schedule callback"
-            >
-              <Calendar size={12} />
-            </button>
-          )}
           <button
-            onClick={onCall}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-600 px-2.5 text-[11px] font-semibold text-white shadow-card transition-transform hover:scale-105"
-            title="Call"
+            type="button"
+            onClick={onEdit}
+            className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-brand-magenta to-brand-purple text-[11px] font-semibold text-white shadow-card hover:brightness-110"
           >
-            <PhoneCall size={12} /> Call
+            <Edit3 size={12} /> Edit
           </button>
-          {siblingRecords.length > 0 && (
-            <button
-              onClick={onToggleExpand}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-lilac/40 hover:text-brand-magenta"
-              title={`${siblingRecords.length + 1} calls from this customer`}
-            >
-              {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 hover:text-brand-magenta ${
+              siblingRecords.length > 0 ? '' : 'invisible'
+            }`}
+            title={`${siblingRecords.length + 1} calls from this customer`}
+          >
+            {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
         </div>
       </div>
 
@@ -2725,6 +2719,13 @@ function CallRecordDrawer({ record, siblingRecords, onClose, onCall, onFollowUp,
               <h3 className="font-display text-lg font-semibold text-brand-ink">Call Details</h3>
             </div>
             <button
+              type="button"
+              onClick={onCall}
+              className="ml-auto mr-2 flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-4 text-xs font-bold text-white shadow-card hover:brightness-110"
+            >
+              <PhoneCall size={13} /> Call
+            </button>
+            <button
               onClick={onClose}
               className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac"
               aria-label="Close"
@@ -2843,11 +2844,8 @@ function CallRecordDrawer({ record, siblingRecords, onClose, onCall, onFollowUp,
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
-                <DrawerAction icon={Phone}    label="Call"      tone="emerald" onClick={onCall} />
-                <DrawerAction icon={Calendar} label="Follow-Up" tone="amber"   onClick={onFollowUp} />
-                <DrawerAction icon={Clock}    label="Retry"     tone="rose"    onClick={onRetry} />
-                <DrawerAction icon={Users}    label="View Lead" tone="purple"  onClick={onViewLead} />
+              <div className="grid grid-cols-1">
+                <DrawerAction icon={Users} label="View Lead" tone="purple" onClick={onViewLead} />
               </div>
 
               <div className="card !space-y-2.5 !p-4">
@@ -3017,8 +3015,7 @@ function CallRecordDrawer({ record, siblingRecords, onClose, onCall, onFollowUp,
                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-ink/40">
                   Quick Actions
                 </p>
-                <div className="grid grid-cols-4 gap-2">
-                  <QuickAction icon={Phone}         label="Call" />
+                <div className="grid grid-cols-3 gap-2">
                   <QuickAction icon={MessageCircle} label="WhatsApp" />
                   <QuickAction icon={MessageSquare} label="SMS" />
                   <QuickAction icon={ExternalLink}  label="View Lead" />
@@ -3495,6 +3492,88 @@ function Toast({ message, type }) {
       >
         {type === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
         {message}
+      </div>
+    </div>
+  );
+}
+
+/* ================================================================
+   EDIT CALL MODAL
+   ================================================================ */
+function EditCallModal({ record, onClose, onSave }) {
+  useLockBodyScroll();
+  const [form, setForm] = useState({
+    outcome: record.outcome || '',
+    priority: record.priority || 'Medium',
+    purpose: record.purpose || '',
+    notes: record.notes || '',
+  });
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const inputCls = 'w-full rounded-xl border border-brand-lilac bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15';
+  const labelCls = 'mb-1 block text-[10px] font-semibold uppercase tracking-wide text-brand-ink/50';
+
+  const selectField = (key, label, options) => (
+    <label className="block">
+      <span className={labelCls}>{label}</span>
+      <select value={form[key]} onChange={set(key)} className={inputCls}>
+        {Array.from(new Set([form[key], ...options])).map((o) => (
+          <option key={o} value={o}>{o || '—'}</option>
+        ))}
+      </select>
+    </label>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-panel">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-semibold text-brand-ink">Edit Call</h3>
+            <p className="truncate text-xs text-brand-ink/50">{record.customer} · {record.mobile}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-brand-ink/50 hover:bg-brand-lilac" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {selectField('outcome', 'Outcome', DISPOSITIONS)}
+          <div className="grid grid-cols-2 gap-3">
+            {selectField('priority', 'Priority', ['High', 'Medium', 'Low'])}
+            {selectField('purpose', 'Purpose', CALL_PURPOSES)}
+          </div>
+          <label className="block">
+            <span className={labelCls}>Notes</span>
+            <textarea rows={3} value={form.notes} onChange={set('notes')} className={`${inputCls} resize-none`} />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onSave(record, form, 'snooze')}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-xs font-semibold text-amber-700 hover:bg-amber-100"
+            >
+              <Clock size={13} /> Snooze
+            </button>
+            <button
+              type="button"
+              onClick={() => onSave(record, form, 'followup')}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2.5 text-xs font-semibold text-brand-ink hover:bg-brand-lilac/40"
+            >
+              <CalendarClock size={13} /> Follow-Up
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className="rounded-xl border border-brand-lilac bg-white py-2.5 text-sm font-semibold text-brand-ink">
+            Cancel
+          </button>
+          <button type="button" onClick={() => onSave(record, form)} className="rounded-xl bg-gradient-to-r from-brand-magenta to-brand-purple py-2.5 text-sm font-semibold text-white shadow-card">
+            Save
+          </button>
+        </div>
       </div>
     </div>
   );

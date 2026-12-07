@@ -562,6 +562,10 @@ export default function Campaigns() {
             setViewingReportFor(viewingCampaign);
             setViewingCampaign(null);
           }}
+          onDelete={() => {
+            setConfirmDelete(viewingCampaign);
+            setViewingCampaign(null);
+          }}
           onToggle={() => {
             handleToggleStatus(viewingCampaign.id, viewingCampaign.status);
             setViewingCampaign(null);
@@ -816,55 +820,13 @@ function CampaignCard({
           >
             {c.status.toUpperCase()}
           </span>
-          <div className="relative">
-            <button
-              onClick={() =>
-                setMenuOpenId(menuOpenId === c.id ? null : c.id)
-              }
-              className="shrink-0 rounded-lg p-1.5 text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-            >
-              <MoreVertical size={14} />
-            </button>
-            {menuOpenId === c.id && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setMenuOpenId(null)}
-                />
-                <div className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                  <MenuItem icon={Eye} label="View Details" onClick={onView} />
-                  <MenuItem icon={Pencil} label="Edit Campaign" onClick={onEdit} />
-                  <MenuItem icon={Layers} label="Campaign Leads" onClick={onLeads} />
-                  <MenuItem icon={Users} label="Campaign Agents" onClick={onAgents} />
-                  <MenuItem icon={BarChart3} label="Campaign Report" onClick={onReport} />
-                  <MenuItem
-                    icon={c.status === 'Active' ? PauseCircle : PlayCircle}
-                    label={
-                      c.status === 'Active'
-                        ? 'Pause Campaign'
-                        : 'Resume Campaign'
-                    }
-                    onClick={onToggle}
-                  />
-                  <MenuItem
-                    icon={Copy}
-                    label="Duplicate"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(c.name);
-                      setMenuOpenId(null);
-                    }}
-                  />
-                  <div className="my-1 h-px bg-brand-lilac/60" />
-                  <MenuItem
-                    icon={Trash2}
-                    label="Delete"
-                    danger
-                    onClick={onDelete}
-                  />
-                </div>
-              </>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          >
+            <Pencil size={12} /> Edit
+          </button>
         </div>
 
         {/* Row 2: Info panel */}
@@ -1024,7 +986,7 @@ function CampaignRow({
       </div>
 
       <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+          className={`inline-flex h-7 w-24 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
           c.status === 'Active'
             ? 'bg-emerald-100 text-emerald-600'
             : c.status === 'Paused'
@@ -1039,14 +1001,15 @@ function CampaignRow({
 
       <div className="flex shrink-0 items-center gap-1.5">
         <button
+          type="button"
           onClick={onView}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple sm:flex"
+          className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
         <button
           onClick={onToggle}
-          className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white shadow-card hover:brightness-110 ${
+          className={`flex h-8 w-20 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[11px] font-semibold text-white shadow-card hover:brightness-110 ${
             c.status === 'Active'
               ? 'bg-gradient-to-r from-amber-500 to-amber-600'
               : 'bg-gradient-to-r from-brand-purple to-brand-magenta'
@@ -1063,31 +1026,13 @@ function CampaignRow({
           )}
         </button>
 
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpenId(menuOpenId === c.id ? null : c.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === c.id && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMenuOpenId(null)}
-              />
-              <div className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem icon={Eye} label="View Details" onClick={onView} />
-                <MenuItem icon={Pencil} label="Edit Campaign" onClick={onEdit} />
-                <MenuItem icon={Layers} label="Campaign Leads" onClick={onLeads} />
-                <MenuItem icon={Users} label="Campaign Agents" onClick={onAgents} />
-                <MenuItem icon={BarChart3} label="Campaign Report" onClick={onReport} />
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem icon={Trash2} label="Delete" danger onClick={onDelete} />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+        >
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
@@ -1648,6 +1593,7 @@ function CampaignDetailsDrawer({
   onAgents,
   onReport,
   onToggle,
+  onDelete,
 }) {
   const conversionRate =
     c.leads > 0 ? Math.round((c.converted / c.leads) * 100) : 0;
@@ -1837,6 +1783,22 @@ function CampaignDetailsDrawer({
           </div>
 
           <div className="sticky bottom-0 -mx-5 border-t border-brand-lilac bg-white p-5">
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onAgents}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac py-2.5 text-xs font-semibold text-brand-ink hover:bg-brand-lilac/40"
+              >
+                <Users size={14} /> Agents
+              </button>
+              <button
+                type="button"
+                onClick={onDelete}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-100"
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+            </div>
             <div className="grid grid-cols-4 gap-2">
               <button
                 onClick={onEdit}

@@ -758,6 +758,17 @@ function LogsTab({
         />
       ) : viewMode === 'list' ? (
         <div className="space-y-2">
+          {/* Table Header */}
+          <div className="hidden sm:flex items-center gap-4 px-4 py-2 mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-ink/40">
+            <div className="w-10 shrink-0"></div>
+            <div className="w-[180px] shrink-0">Recipient</div>
+            {isSuperAdmin && <div className="w-[120px] shrink-0">Project</div>}
+            <div className="w-[100px] shrink-0 text-center">Channel</div>
+            <div className="w-[100px] shrink-0 text-center">Status</div>
+            <div className="w-[140px] shrink-0 text-right">Date</div>
+            <div className="ml-auto w-[130px] shrink-0 text-right">Actions</div>
+          </div>
+
           {scopedMessages.map((m) => (
             <MessageRow
               key={m.id}
@@ -767,8 +778,6 @@ function LogsTab({
               isSuperAdmin={isSuperAdmin}
               onView={() => onView(m)}
               onDelete={() => onDelete(m)}
-              menuOpenId={menuOpenId}
-              setMenuOpenId={setMenuOpenId}
             />
           ))}
         </div>
@@ -799,11 +808,11 @@ function MessageRow({
   isSuperAdmin,
   onView,
   onDelete,
-  menuOpenId,
-  setMenuOpenId,
 }) {
   return (
-    <div className="group flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border-2 border-brand-lilac/70 bg-white px-3 py-3 transition-all hover:shadow-md sm:flex-nowrap sm:gap-4 sm:px-4">
+    <div className="group flex flex-wrap items-center gap-4 overflow-visible rounded-xl border-2 border-brand-lilac/70 bg-white px-4 py-3 transition-all hover:shadow-md sm:flex-nowrap">
+      
+      {/* Icon */}
       <span
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
           m.channel === 'SMS'
@@ -822,100 +831,66 @@ function MessageRow({
         )}
       </span>
 
-      <div className="min-w-0 flex-1">
+      {/* Recipient (Fixed Width) */}
+      <div className="w-[180px] shrink-0 min-w-0">
         <p className="truncate text-sm font-semibold text-brand-ink">{m.to}</p>
         <p className="truncate text-xs text-brand-ink/50">{m.message}</p>
       </div>
 
+      {/* Project (Fixed Width) */}
       {isSuperAdmin && (
-        <div className="hidden shrink-0 text-xs md:block">
+        <div className="hidden w-[120px] shrink-0 text-xs md:block min-w-0">
           <p className="text-brand-ink/40">Project</p>
-          <p className="font-semibold text-brand-ink/70">
+          <p className="truncate font-semibold text-brand-ink/70">
             {projectName(m.projectId)}
           </p>
         </div>
       )}
 
-      <span
-        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
-          m.channel === 'SMS'
-            ? 'bg-violet-100 text-brand-purple'
-            : m.channel === 'WhatsApp'
-            ? 'bg-emerald-100 text-emerald-600'
-            : 'bg-amber-100 text-amber-600'
-        }`}
-      >
-        {m.channel}
-      </span>
+      {/* Channel (Fixed Width, Centered) */}
+      <div className="w-[100px] shrink-0 flex justify-center">
+        <span
+          className={`inline-flex w-full justify-center rounded-full px-2.5 py-1 text-[10px] font-bold ${
+            m.channel === 'SMS'
+              ? 'bg-violet-100 text-brand-purple'
+              : m.channel === 'WhatsApp'
+              ? 'bg-emerald-100 text-emerald-600'
+              : 'bg-amber-100 text-amber-600'
+          }`}
+        >
+          {m.channel}
+        </span>
+      </div>
 
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-ink/70">
-        {statusIcon(m.status)} {m.status}
-      </span>
+      {/* Status (Fixed Width, Centered) */}
+      <div className="w-[100px] shrink-0 flex justify-center">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink/70">
+          {statusIcon(m.status)} {m.status}
+        </span>
+      </div>
 
-      <span className="hidden shrink-0 text-[10px] text-brand-ink/40 lg:block">
+      {/* Date (Fixed Width, Right Aligned) */}
+      <span className="hidden w-[140px] shrink-0 text-right font-mono text-[10px] text-brand-ink/40 lg:block">
         {m.date}
       </span>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* Actions (Right Aligned Fixed Width) */}
+      <div className="ml-auto flex w-[130px] shrink-0 items-center justify-end gap-1.5">
         <button
           onClick={onView}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple sm:flex"
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white px-2.5 text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          title="View Details"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
 
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpenId(menuOpenId === m.id ? null : m.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === m.id && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMenuOpenId(null)}
-              />
-              <div className="absolute right-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem
-                  icon={Eye}
-                  label="View Details"
-                  onClick={() => {
-                    onView();
-                    setMenuOpenId(null);
-                  }}
-                />
-                <MenuItem
-                  icon={Copy}
-                  label="Copy Message"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(m.message);
-                    setMenuOpenId(null);
-                  }}
-                />
-                <MenuItem
-                  icon={Phone}
-                  label="Call Recipient"
-                  onClick={() => {
-                    window.location.href = `tel:${m.to}`;
-                    setMenuOpenId(null);
-                  }}
-                />
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem
-                  icon={Trash2}
-                  label="Delete"
-                  danger
-                  onClick={() => {
-                    onDelete();
-                    setMenuOpenId(null);
-                  }}
-                />
-              </div>
-            </>
-          )}
-        </div>
+        <button
+          onClick={onDelete}
+          className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-brand-purple to-brand-magenta px-2.5 text-[11px] font-semibold text-white shadow-card transition-all hover:brightness-110"
+          title="Delete Message"
+        >
+          <Trash2 size={12} /> Delete
+        </button>
       </div>
     </div>
   );

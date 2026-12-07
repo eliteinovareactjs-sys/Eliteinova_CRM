@@ -535,6 +535,9 @@ export default function Campaigns() {
             onEdit={() => { setEditingCampaign(viewingCampaign); setViewingCampaign(null); }}
             onMonitoring={() => { setMonitoringCampaign(viewingCampaign); setViewingCampaign(null); }}
             onToggle={() => { handleToggleStatus(viewingCampaign.id, viewingCampaign.status); setViewingCampaign(null); }}
+            onDuplicate={() => { handleDuplicate(viewingCampaign); setViewingCampaign(null); }}
+            onComplete={() => { handleComplete(viewingCampaign.id); setViewingCampaign(null); }}
+            onDelete={() => { setConfirmDelete(viewingCampaign); setViewingCampaign(null); }}
           />
         )}
 
@@ -741,40 +744,7 @@ function CampaignCard({ campaign: c, agentName, onView, onEdit, onToggle, onMoni
           <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${statusTone(c.status)}`}>
             {c.status}
           </span>
-          <div className="relative">
-            <button
-              onClick={() => setMenuOpenId(menuOpenId === c.id ? null : c.id)}
-              className="shrink-0 rounded-lg p-1.5 text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-            >
-              <MoreVertical size={14} />
-            </button>
-            {menuOpenId === c.id && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-                <div className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                  <MenuItem icon={Eye}       label="View Details"  onClick={onView} />
-                  <MenuItem icon={Pencil}    label="Edit Campaign" onClick={onEdit} />
-                  <MenuItem icon={BarChart3} label="Monitoring"    onClick={onMonitoring} />
-                  <MenuItem icon={Copy}      label="Duplicate"     onClick={onDuplicate} />
-                  {!isCompleted && (
-                    <>
-                      <MenuItem
-                        icon={isActive ? Pause : Play}
-                        label={isActive ? 'Pause' : 'Start'}
-                        onClick={onToggle}
-                      />
-                      {isActive && (
-                        <MenuItem icon={CheckSquare} label="Mark Complete" onClick={onComplete} />
-                      )}
-                    </>
-                  )}
-                  <div className="my-1 h-px bg-brand-lilac/60" />
-                  <MenuItem icon={Trash2}    label="Delete"        danger onClick={onDelete} />
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+      </div>
 
         {/* Info */}
         <div className="mt-4 space-y-2 rounded-xl border border-brand-lilac/60 bg-gradient-to-br from-brand-mist/80 to-brand-mist/40 p-3 text-xs">
@@ -810,20 +780,8 @@ function CampaignCard({ campaign: c, agentName, onView, onEdit, onToggle, onMoni
           <ProgressBar label="Conversion Rate" value={conversionRate} tone="emerald" />
         </div>
 
-        {/* Actions */}
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <button
-            onClick={onView}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
-          >
-            <Eye size={12} /> View
-          </button>
-          <button
-            onClick={onMonitoring}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
-          >
-            <BarChart3 size={12} /> Monitor
-          </button>
+                {/* Actions */}
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             onClick={onToggle}
             disabled={isCompleted}
@@ -837,12 +795,20 @@ function CampaignCard({ campaign: c, agentName, onView, onEdit, onToggle, onMoni
           >
             {isActive ? <><Pause size={12} /> Pause</> : isCompleted ? <><Check size={12} /> Done</> : <><Play size={12} /> Start</>}
           </button>
+          <button onClick={onMonitoring} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+            <BarChart3 size={12} /> Monitor
+          </button>
+          <button onClick={onView} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+            <Eye size={12} /> View
+          </button>
+          <button onClick={onEdit} className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+            <Pencil size={12} /> Edit
+          </button>
         </div>
       </div>
     </div>
   );
 }
-
 /* ═══════════════════════════════════════════════════════════════
    CAMPAIGN ROW (LIST)
    ═══════════════════════════════════════════════════════════════ */
@@ -865,33 +831,26 @@ function CampaignRow({ campaign: c, agentName, onView, onEdit, onToggle, onMonit
         </p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      <div className="hidden w-12 shrink-0 text-xs md:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">Leads</p>
         <p className="font-semibold tabular-nums text-brand-ink">{c.leads}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      <div className="hidden w-12 shrink-0 text-xs md:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">Calls</p>
         <p className="font-semibold tabular-nums text-brand-ink">{c.calls}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-12 shrink-0 text-xs lg:block">
         <p className="font-mono text-[10px] uppercase text-brand-ink/40">Conv.</p>
         <p className="font-semibold tabular-nums text-emerald-600">{conversionRate}%</p>
       </div>
 
-      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${statusTone(c.status)}`}>
+            <span className={`inline-flex h-7 w-24 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold uppercase tracking-wider ${statusTone(c.status)}`}>
         {c.status}
       </span>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <button
-          onClick={onView}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
-          title="View"
-        >
-          <Eye size={13} />
-        </button>
         <button
           onClick={onMonitoring}
           className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
@@ -902,7 +861,7 @@ function CampaignRow({ campaign: c, agentName, onView, onEdit, onToggle, onMonit
         <button
           onClick={onToggle}
           disabled={isCompleted}
-          className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold text-white shadow-card hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg text-[11px] font-semibold text-white shadow-card hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 ${
             isActive
               ? 'bg-gradient-to-r from-amber-500 to-amber-600'
               : isCompleted
@@ -912,32 +871,16 @@ function CampaignRow({ campaign: c, agentName, onView, onEdit, onToggle, onMonit
         >
           {isActive ? <><Pause size={11} /> Pause</> : isCompleted ? <><Check size={11} /> Done</> : <><Play size={11} /> Start</>}
         </button>
-
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpenId(menuOpenId === c.id ? null : c.id)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-brand-ink/40 transition-colors hover:bg-brand-lilac"
-          >
-            <MoreVertical size={14} />
-          </button>
-          {menuOpenId === c.id && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-52 overflow-hidden rounded-xl border border-brand-lilac bg-white p-1 shadow-panel">
-                <MenuItem icon={Pencil}  label="Edit Campaign" onClick={onEdit} />
-                <MenuItem icon={Copy}    label="Duplicate"     onClick={onDuplicate} />
-                {isActive && <MenuItem icon={CheckSquare} label="Mark Complete" onClick={onComplete} />}
-                <div className="my-1 h-px bg-brand-lilac/60" />
-                <MenuItem icon={Trash2}  label="Delete"        danger onClick={onDelete} />
-              </div>
-            </>
-          )}
-        </div>
+        <button onClick={onView} className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+          <Eye size={12} /> View
+        </button>
+        <button onClick={onEdit} className="flex h-8 w-20 items-center justify-center gap-1.5 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta">
+          <Pencil size={12} /> Edit
+        </button>
       </div>
     </div>
   );
 }
-
 /* ═══════════════════════════════════════════════════════════════
    MENU ITEM
    ═══════════════════════════════════════════════════════════════ */
@@ -1410,7 +1353,7 @@ function ModalInput({ label, type = 'text', value, onChange, placeholder, icon: 
 /* ═══════════════════════════════════════════════════════════════
    CAMPAIGN DETAILS DRAWER
    ═══════════════════════════════════════════════════════════════ */
-function CampaignDetailsDrawer({ campaign: c, agentName, onClose, onEdit, onMonitoring, onToggle }) {
+function CampaignDetailsDrawer({ campaign: c, agentName, onClose, onEdit, onMonitoring, onToggle, onDuplicate, onComplete, onDelete }) {
   useLockBodyScroll();
   const conversionRate = c.leads > 0 ? Math.round((c.converted / c.leads) * 100) : 0;
   const connectionRate = c.calls > 0 ? Math.round((c.connected / c.calls) * 100) : 0;
@@ -1510,6 +1453,18 @@ function CampaignDetailsDrawer({ campaign: c, agentName, onClose, onEdit, onMoni
               <InfoBox label="Connection" value={`${connectionRate}%`} color="purple" />
               <InfoBox label="Conversion" value={`${conversionRate}%`} color="emerald" />
             </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button onClick={onDuplicate} className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold border-brand-lilac bg-white text-brand-ink hover:bg-brand-lilac/40">
+              <Copy size={13} /> Duplicate
+            </button>
+            <button onClick={onComplete} disabled={c.status !== 'Active'} className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold border-brand-lilac bg-white text-brand-ink hover:bg-brand-lilac/40 disabled:cursor-not-allowed disabled:opacity-50">
+              <CheckSquare size={13} /> Complete
+            </button>
+            <button onClick={onDelete} className="flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold border-rose-200 bg-rose-50 text-rose-500 hover:bg-rose-100">
+              <Trash2 size={13} /> Delete
+            </button>
           </div>
 
           <div className="grid grid-cols-3 gap-2">

@@ -2,20 +2,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar, Clock, AlertTriangle, CheckCircle2, Phone, X, Search, Filter,
-  Building2, User as UserIcon, ChevronDown, MoreVertical, Eye, Pencil,
-  Trash2, PhoneCall, PhoneMissed, PhoneOutgoing, Play, Headphones,
-  BarChart3, TrendingUp, TrendingDown, Percent, Target, Award,
-  ClipboardList, Timer, Info, Save, Check, AlertCircle, Download,
-  RefreshCw, CalendarClock, MessageSquare, Layers, Zap, Star,
+  Building2, User as UserIcon, ChevronDown, Eye, Pencil,
+  Trash2, PhoneOutgoing, BarChart3, TrendingUp, TrendingDown, Percent,
+  ClipboardList, Save, Check, AlertCircle, Download,
+  CalendarClock, MessageSquare, Layers, ListFilter, 
   Mic, MicOff, Volume2, VolumeX, PauseCircle, PlayCircle, PhoneOff,
-  Repeat, ListFilter, FileText,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
   FOLLOW_UPS as INITIAL_FOLLOW_UPS,
   PROJECTS,
   AGENTS,
-  LEADS,
 } from '../../data/mockData';
 
 const TABS = [
@@ -33,6 +30,22 @@ const RESCHEDULE_PRESETS = [
   { label: 'In 3 days', hours: 72 },
   { label: 'Next week', hours: 168 },
 ];
+
+/* Lock background page scroll while a drawer/modal is open */
+function useLockBodyScroll() {
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
+}
 
 export default function FollowUps() {
   const { role, activeWebsiteId } = useAuth();
@@ -57,7 +70,6 @@ export default function FollowUps() {
   const [agentOpen, setAgentOpen] = useState(false);
 
   /* ========== UI STATE ========== */
-  const [menuOpenId, setMenuOpenId] = useState(null);
   const [viewMode, setViewMode] = useState('list'); // list | grid
 
   /* ========== MODALS ========== */
@@ -131,7 +143,6 @@ export default function FollowUps() {
 
   /* ========== ACTIONS ========== */
   const handleCall = (followUp) => {
-    setMenuOpenId(null);
     setCallingFollowUp(followUp);
   };
 
@@ -157,12 +168,10 @@ export default function FollowUps() {
           : f
       )
     );
-    setMenuOpenId(null);
     showToast('Follow-up marked as complete');
   };
 
   const handleReschedule = (followUp) => {
-    setMenuOpenId(null);
     setRescheduleFor(followUp);
   };
 
@@ -196,7 +205,6 @@ export default function FollowUps() {
   const handleDelete = (id) => {
     setAllFollowUps((prev) => prev.filter((f) => f.id !== id));
     setConfirmDelete(null);
-    setMenuOpenId(null);
     showToast('Follow-up deleted', 'error');
   };
 
@@ -490,9 +498,6 @@ export default function FollowUps() {
               onCall={() => handleCall(f)}
               onComplete={() => handleComplete(f.id)}
               onReschedule={() => handleReschedule(f)}
-              onDelete={() => {
-                setConfirmDelete(f);
-              }}
             />
           ))}
         </div>
@@ -507,10 +512,6 @@ export default function FollowUps() {
               onCall={() => handleCall(f)}
               onComplete={() => handleComplete(f.id)}
               onReschedule={() => handleReschedule(f)}
-              onDelete={() => {
-                setConfirmDelete(f);
-                setMenuOpenId(null);
-              }}
             />
           ))}
         </div>
@@ -712,7 +713,7 @@ function StatusBadge({ status }) {
     Completed: 'bg-emerald-100 text-emerald-600',
   };
   return (
-    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status] || 'bg-gray-100 text-gray-500'}`}>
+    <span className={`inline-flex h-7 w-24 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${styles[status] || 'bg-gray-100 text-gray-500'}`}>
       {status.toUpperCase()}
     </span>
   );
@@ -727,7 +728,6 @@ function FollowUpRow({
   onCall,
   onComplete,
   onReschedule,
-  onDelete,
 }) {
   return (
     <div
@@ -845,7 +845,6 @@ function FollowUpCard({
   onCall,
   onComplete,
   onReschedule,
-  onDelete,
 }) {
   return (
     <div
@@ -925,54 +924,42 @@ function FollowUpCard({
           </div>
         )}
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             onClick={onCall}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-2 text-xs font-semibold text-white shadow-card hover:brightness-110"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-2 text-xs font-semibold text-emerald-600 transition-all hover:bg-emerald-100"
           >
             <Phone size={12} /> Call
           </button>
           <button
             onClick={onComplete}
             disabled={f.status === 'Completed'}
-            className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all ${
               f.status === 'Completed'
-                ? 'cursor-not-allowed bg-gray-100 text-gray-400'
-                : 'bg-brand-lilac/50 text-brand-purple hover:bg-brand-lilac'
+                ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400'
+                : 'border-violet-200 bg-violet-50 text-brand-purple hover:bg-violet-100'
             }`}
           >
             <Check size={12} /> Done
           </button>
-          <button
-            onClick={onReschedule}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
-          >
-            <CalendarClock size={12} /> Move
-          </button>
         </div>
 
-        <button
-          onClick={onDelete}
-          className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-white py-2 text-xs font-semibold text-rose-500 transition-all hover:bg-rose-50"
-        >
-          <Trash2 size={12} /> Delete
-        </button>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            onClick={() => {}} // Replace with onView if you pass it to the card
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-brand-lilac bg-white py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:bg-brand-lilac/40 hover:text-brand-purple"
+          >
+            <Eye size={12} /> View
+          </button>
+          <button
+            onClick={onReschedule}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-purple to-brand-magenta py-2 text-xs font-semibold text-white shadow-card transition-all hover:brightness-110"
+          >
+            <Pencil size={12} /> Edit
+          </button>
+        </div>
       </div>
     </div>
-  );
-}
-
-/* ================= MENU ITEM ================= */
-function MenuItem({ icon: Icon, label, onClick, danger }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${
-        danger ? 'text-rose-500 hover:bg-rose-50' : 'text-brand-ink/70 hover:bg-brand-lilac/40'
-      }`}
-    >
-      <Icon size={14} /> {label}
-    </button>
   );
 }
 
@@ -1581,6 +1568,7 @@ function FollowUpDetailDrawer({
   onReschedule,
   onDelete,
 }) {
+  useLockBodyScroll();
   const isCompleted = f.status === 'Completed';
 
   return (

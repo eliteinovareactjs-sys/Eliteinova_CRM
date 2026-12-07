@@ -1154,65 +1154,64 @@ function TaskRow({ task: t, todayStr, onView, onEdit, onDelete, onComplete, onRe
         {isCompleted && <Check size={14} />}
       </button>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={onView}
-            className={`truncate text-left text-sm font-semibold hover:text-brand-magenta ${
-              isCompleted || isCancelled ? 'text-brand-ink/50 line-through' : 'text-brand-ink'
-            }`}
-          >
-            {t.title}
-          </button>
-          {isOverdue && (
-            <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[9px] font-bold text-rose-600">
-              OVERDUE
-            </span>
-          )}
-        </div>
+            <div className="min-w-0 flex-1">
+        <button
+          onClick={onView}
+          className={`block max-w-full truncate text-left text-sm font-semibold hover:text-brand-magenta ${
+            isCompleted || isCancelled ? 'text-brand-ink/50 line-through' : 'text-brand-ink'
+          }`}
+        >
+          {t.title}
+        </button>
         <p className="truncate text-[11px] text-brand-ink/50">{t.description}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      {/* Overdue badge or Reopen button share one column */}
+      <div className="flex w-20 shrink-0 justify-center">
+        {isOverdue && (
+          <span className="inline-flex h-7 w-20 items-center justify-center rounded-full bg-rose-100 text-[10px] font-bold text-rose-600">
+            OVERDUE
+          </span>
+        )}
+        {(isCompleted || isCancelled) && (
+          <button
+            onClick={onReopen}
+            className="inline-flex h-7 w-20 items-center justify-center gap-1 rounded-full border border-violet-200 bg-violet-50 text-[10px] font-bold text-brand-purple hover:bg-violet-100"
+          >
+            <RotateCcw size={10} /> REOPEN
+          </button>
+        )}
+      </div>
+
+      <div className="hidden w-20 shrink-0 text-xs md:block">
         <p className="font-mono text-[10px] uppercase tracking-wider text-brand-ink/40">Assigned</p>
         <p className="truncate font-semibold text-brand-ink/70">{t.assignedTo}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-20 shrink-0 text-xs lg:block">
         <p className="font-mono text-[10px] uppercase tracking-wider text-brand-ink/40">Due</p>
-        <p className={`font-semibold tabular-nums ${isOverdue ? 'text-rose-500' : 'text-brand-ink/70'}`}>{t.dueDate}</p>
+        <p className={`whitespace-nowrap font-semibold tabular-nums ${isOverdue ? 'text-rose-500' : 'text-brand-ink/70'}`}>{t.dueDate}</p>
       </div>
 
-      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold ${PRIORITY_STYLES[t.priority] || PRIORITY_STYLES.Medium}`}>
+      <span className={`inline-flex h-7 w-20 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${PRIORITY_STYLES[t.priority] || PRIORITY_STYLES.Medium}`}>
         {t.priority.toUpperCase()}
       </span>
-      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${TASK_STATUS_STYLES[t.status] || 'bg-brand-lilac text-brand-purple'}`}>
+      <span className={`inline-flex h-7 w-24 shrink-0 items-center justify-center whitespace-nowrap rounded-full text-[10px] font-bold ${TASK_STATUS_STYLES[t.status] || 'bg-brand-lilac text-brand-purple'}`}>
         {t.status.toUpperCase()}
       </span>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {(isCompleted || isCancelled) && (
-          <button
-            onClick={onReopen}
-            className="hidden h-8 items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-semibold text-brand-purple hover:bg-violet-100 sm:inline-flex"
-            title="Reopen"
-          >
-            <RotateCcw size={11} /> Reopen
-          </button>
-        )}
         <button
           onClick={onView}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta sm:flex"
-          title="View"
+          className="flex h-8 w-16 items-center justify-center gap-1 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
         >
-          <Eye size={13} />
+          <Eye size={12} /> View
         </button>
         <button
           onClick={onEdit}
-          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta sm:flex"
-          title="Edit"
+          className="flex h-8 w-16 items-center justify-center gap-1 rounded-lg border border-brand-lilac bg-white text-[11px] font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:bg-brand-magenta/5 hover:text-brand-magenta"
         >
-          <Pencil size={13} />
+          <Pencil size={12} /> Edit
         </button>
         <button
           onClick={onDelete}
@@ -1225,7 +1224,6 @@ function TaskRow({ task: t, todayStr, onView, onEdit, onDelete, onComplete, onRe
     </div>
   );
 }
-
 /* ═══════════════════════════════════════════════════════════════
    REMINDERS TAB
    ═══════════════════════════════════════════════════════════════ */

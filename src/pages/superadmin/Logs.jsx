@@ -455,35 +455,34 @@ function LogRow({ log, projectName, onView, onCopy, copied }) {
         <Icon size={16} />
       </span>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-sm font-semibold text-brand-ink">{log.action}</p>
-          <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
-              isFailed ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
-            }`}
-          >
-            {log.result.toUpperCase()}
-          </span>
-        </div>
+            <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-brand-ink">{log.action}</p>
         <p className="truncate text-xs text-brand-ink/50">{log.detail}</p>
       </div>
 
-      <div className="hidden shrink-0 text-xs md:block">
+      <span
+        className={`inline-flex h-6 w-16 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
+          isFailed ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
+        }`}
+      >
+        {log.result.toUpperCase()}
+      </span>
+
+      <div className="hidden w-20 shrink-0 text-xs md:block">
         <p className="text-brand-ink/40">User</p>
-        <p className="font-semibold text-brand-ink/70">{log.user}</p>
+        <p className="truncate font-semibold text-brand-ink/70">{log.user}</p>
       </div>
 
-      <span className="hidden shrink-0 rounded-full bg-brand-lilac px-2.5 py-1 text-[10px] font-bold capitalize text-brand-purple md:inline-block">
+      <span className="hidden h-7 w-20 shrink-0 items-center justify-center rounded-full bg-brand-lilac text-[10px] font-bold capitalize text-brand-purple md:inline-flex">
         {log.role}
       </span>
 
-      <div className="hidden shrink-0 text-xs lg:block">
+      <div className="hidden w-28 shrink-0 text-xs lg:block">
         <p className="text-brand-ink/40">Project</p>
-        <p className="font-semibold text-brand-ink/70">{projectName(log.projectId)}</p>
+        <p className="truncate font-semibold text-brand-ink/70">{projectName(log.projectId)}</p>
       </div>
 
-      <span className="hidden shrink-0 text-[10px] text-brand-ink/40 lg:block">
+      <span className="hidden w-28 shrink-0 whitespace-nowrap text-[10px] tabular-nums text-brand-ink/40 lg:block">
         {log.at}
       </span>
 
