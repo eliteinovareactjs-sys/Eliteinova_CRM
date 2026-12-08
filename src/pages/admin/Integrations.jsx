@@ -51,6 +51,9 @@ const CATEGORY_FEATURES = {
 
 const STORAGE_PREFIX = 'integrations:';
 
+const PAGE_SIZE = 3; // integrations per page (grid & list)
+const WEBHOOK_PAGE_SIZE = 1; // webhooks per page
+
 const DEFAULT_WEBHOOKS = [
   {
     id: 'WH-001',
@@ -112,6 +115,10 @@ export default function Integrations() {
 
   /* ✅ Single source of truth for which KPI card is active */
   const [activeKpi, setActiveKpi] = useState('total');
+
+  /* ✅ Pagination state */
+  const [integrationsPage, setIntegrationsPage] = useState(1);
+  const [webhooksPage, setWebhooksPage] = useState(1);
 
   const [integrations, setIntegrations] = useState(() =>
     loadState(
@@ -193,6 +200,38 @@ export default function Integrations() {
     return rows;
   }, [integrations, tab, searchQuery, statusFilter]);
 
+  /* ── Pagination slices ── */
+  const integrationsTotalPages = Math.max(1, Math.ceil(filteredIntegrations.length / PAGE_SIZE));
+  const safeIntegrationsPage = Math.min(integrationsPage, integrationsTotalPages);
+  const pagedIntegrations = useMemo(
+    () =>
+      filteredIntegrations.slice(
+        (safeIntegrationsPage - 1) * PAGE_SIZE,
+        safeIntegrationsPage * PAGE_SIZE
+      ),
+    [filteredIntegrations, safeIntegrationsPage]
+  );
+
+  const webhooksTotalPages = Math.max(1, Math.ceil(webhooks.length / WEBHOOK_PAGE_SIZE));
+  const safeWebhooksPage = Math.min(webhooksPage, webhooksTotalPages);
+  const pagedWebhooks = useMemo(
+    () =>
+      webhooks.slice(
+        (safeWebhooksPage - 1) * WEBHOOK_PAGE_SIZE,
+        safeWebhooksPage * WEBHOOK_PAGE_SIZE
+      ),
+    [webhooks, safeWebhooksPage]
+  );
+
+  /* ── Clamp page state if data shrinks ── */
+  useEffect(() => {
+    if (integrationsPage > integrationsTotalPages) setIntegrationsPage(integrationsTotalPages);
+  }, [integrationsPage, integrationsTotalPages]);
+
+  useEffect(() => {
+    if (webhooksPage > webhooksTotalPages) setWebhooksPage(webhooksTotalPages);
+  }, [webhooksPage, webhooksTotalPages]);
+
   /* ── Summary ── */
   const summary = useMemo(() => {
     const total = integrations.length;
@@ -208,6 +247,8 @@ export default function Integrations() {
     setActiveKpi(kpiKey);
     setSearchQuery('');
     setStatusOpen(false);
+    setIntegrationsPage(1);
+    setWebhooksPage(1);
 
     switch (kpiKey) {
       case 'total':
@@ -247,6 +288,8 @@ export default function Integrations() {
     setTab(key);
     setSearchQuery('');
     setStatusOpen(false);
+    setIntegrationsPage(1);
+    setWebhooksPage(1);
 
     if (key === 'Webhooks') {
       setActiveKpi('webhooks');
@@ -320,6 +363,7 @@ export default function Integrations() {
       configured: !!data.apiKey,
     };
     setIntegrations((prev) => [newInt, ...prev]);
+    setIntegrationsPage(1);
     setShowAddModal(false);
     showToast(`Integration "${data.name}" added`);
   };
@@ -348,6 +392,7 @@ export default function Integrations() {
         lastTriggered: 'Never',
       };
       setWebhooks((prev) => [newW, ...prev]);
+      setWebhooksPage(1);
       showToast('Webhook created');
     }
     setShowWebhookModal(false);
@@ -558,7 +603,7 @@ export default function Integrations() {
               <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-ink/40" />
               <input
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setIntegrationsPage(1); }}
                 placeholder="Search by name, category, or status..."
                 className="w-full rounded-full border border-brand-lilac bg-white py-2.5 pl-11 pr-10 text-sm outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
               />
@@ -587,6 +632,7 @@ export default function Integrations() {
                         onClick={() => {
                           setStatusFilter(s);
                           setStatusOpen(false);
+                          setIntegrationsPage(1);
                           /* Sync activeKpi when user picks from dropdown */
                           if (s === 'Connected') setActiveKpi('connected');
                           else if (s === 'Disconnected') setActiveKpi('disconnected');
@@ -632,15 +678,26 @@ export default function Integrations() {
 
         {/* ═══ TAB CONTENT ═══ */}
         {tab === 'Webhooks' ? (
-          <WebhooksTab
-            webhooks={webhooks}
-            onAdd={() => { setEditingWebhook(null); setShowWebhookModal(true); }}
-            onEdit={(w) => { setEditingWebhook(w); setShowWebhookModal(true); }}
-            onToggle={handleToggleWebhook}
-            onDelete={(w) => setConfirmDeleteWebhook(w)}
-            onCopy={handleCopy}
-            copiedId={copiedId}
-          />
+          <>
+            <WebhooksTab
+              webhooks={pagedWebhooks}
+              totalWebhooks={webhooks.length}
+              onAdd={() => { setEditingWebhook(null); setShowWebhookModal(true); }}
+              onEdit={(w) => { setEditingWebhook(w); setShowWebhookModal(true); }}
+              onToggle={handleToggleWebhook}
+              onDelete={(w) => setConfirmDeleteWebhook(w)}
+              onCopy={handleCopy}
+              copiedId={copiedId}
+            />
+            <Pagination
+              page={safeWebhooksPage}
+              totalPages={webhooksTotalPages}
+              totalItems={webhooks.length}
+              pageSize={WEBHOOK_PAGE_SIZE}
+              onChange={setWebhooksPage}
+              itemLabel="webhooks"
+            />
+          </>
         ) : filteredIntegrations.length === 0 ? (
           <EmptyState
             onAdd={() => setShowAddModal(true)}
@@ -651,33 +708,14 @@ export default function Integrations() {
               setStatusFilter('All');
               setTab('all');
               setActiveKpi('total');
+              setIntegrationsPage(1);
             }}
           />
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filteredIntegrations.map((i) => (
-              <IntegrationCard
-                key={i.id}
-                integration={i}
-                categoryIcon={categoryIcon}
-                menuOpenId={menuOpenId}
-                setMenuOpenId={setMenuOpenId}
-                onView={() => setViewingIntegration(i)}
-                onConfigure={() => { setConfiguring(i); setMenuOpenId(null); }}
-                onConnect={() => handleConnect(i.id)}
-                onDisconnect={() => handleDisconnect(i.id)}
-                onSync={() => handleSync(i.id)}
-                onDelete={() => { setConfirmDelete(i); setMenuOpenId(null); }}
-                onCopy={handleCopy}
-                copiedId={copiedId}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="card !p-0 overflow-hidden">
-            <ul className="divide-y divide-brand-lilac/40">
-              {filteredIntegrations.map((i) => (
-                <IntegrationRow
+          <>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {pagedIntegrations.map((i) => (
+                <IntegrationCard
                   key={i.id}
                   integration={i}
                   categoryIcon={categoryIcon}
@@ -693,8 +731,48 @@ export default function Integrations() {
                   copiedId={copiedId}
                 />
               ))}
-            </ul>
-          </div>
+            </div>
+            <Pagination
+              page={safeIntegrationsPage}
+              totalPages={integrationsTotalPages}
+              totalItems={filteredIntegrations.length}
+              pageSize={PAGE_SIZE}
+              onChange={setIntegrationsPage}
+              itemLabel="integrations"
+            />
+          </>
+        ) : (
+          <>
+            <div className="card !p-0 overflow-hidden">
+              <ul className="divide-y divide-brand-lilac/40">
+                {pagedIntegrations.map((i) => (
+                  <IntegrationRow
+                    key={i.id}
+                    integration={i}
+                    categoryIcon={categoryIcon}
+                    menuOpenId={menuOpenId}
+                    setMenuOpenId={setMenuOpenId}
+                    onView={() => setViewingIntegration(i)}
+                    onConfigure={() => { setConfiguring(i); setMenuOpenId(null); }}
+                    onConnect={() => handleConnect(i.id)}
+                    onDisconnect={() => handleDisconnect(i.id)}
+                    onSync={() => handleSync(i.id)}
+                    onDelete={() => { setConfirmDelete(i); setMenuOpenId(null); }}
+                    onCopy={handleCopy}
+                    copiedId={copiedId}
+                  />
+                ))}
+              </ul>
+            </div>
+            <Pagination
+              page={safeIntegrationsPage}
+              totalPages={integrationsTotalPages}
+              totalItems={filteredIntegrations.length}
+              pageSize={PAGE_SIZE}
+              onChange={setIntegrationsPage}
+              itemLabel="integrations"
+            />
+          </>
         )}
 
         {/* ═══ MODALS / DRAWERS ═══ */}
@@ -758,6 +836,71 @@ export default function Integrations() {
         )}
 
         {toast && <Toast message={toast.msg} type={toast.type} />}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PAGINATION
+   ═══════════════════════════════════════════════════════════════ */
+function Pagination({ page, totalPages, totalItems, pageSize, onChange, itemLabel = 'items' }) {
+  if (totalPages <= 1) return null;
+
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, totalItems);
+
+  const pages = [];
+  const windowSize = 2; // pages on each side of current
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= windowSize) {
+      pages.push(p);
+    } else if (pages[pages.length - 1] !== '…') {
+      pages.push('…');
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3">
+      <p className="text-xs font-medium text-brand-ink/50">
+        Showing <span className="font-semibold text-brand-ink">{start}–{end}</span> of{' '}
+        <span className="font-semibold text-brand-ink">{totalItems}</span> {itemLabel}
+      </p>
+
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => onChange(page - 1)}
+          disabled={page === 1}
+          className="rounded-lg border border-brand-lilac bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Prev
+        </button>
+
+        {pages.map((p, idx) =>
+          p === '…' ? (
+            <span key={`gap-${idx}`} className="px-1 text-xs text-brand-ink/40">…</span>
+          ) : (
+            <button
+              key={p}
+              onClick={() => onChange(p)}
+              className={`min-w-[32px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                p === page
+                  ? 'border-transparent bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-card'
+                  : 'border-brand-lilac bg-white text-brand-ink hover:border-brand-magenta/40 hover:text-brand-magenta'
+              }`}
+            >
+              {p}
+            </button>
+          )
+        )}
+
+        <button
+          onClick={() => onChange(page + 1)}
+          disabled={page === totalPages}
+          className="rounded-lg border border-brand-lilac bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
       </div>
     </div>
   );
@@ -1351,7 +1494,7 @@ function CredentialField({ label, value, mono, onCopy, copied }) {
 /* ═══════════════════════════════════════════════════════════════
    WEBHOOKS TAB
    ═══════════════════════════════════════════════════════════════ */
-function WebhooksTab({ webhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copiedId }) {
+function WebhooksTab({ webhooks, totalWebhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copiedId }) {
   return (
     <div className="space-y-4">
       <div className="card !p-0 overflow-hidden">
@@ -1362,7 +1505,7 @@ function WebhooksTab({ webhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copi
             </span>
             <div>
               <h3 className="font-display text-sm font-bold text-brand-ink">Webhooks</h3>
-              <p className="text-[11px] text-brand-ink/50">{webhooks.length} configured</p>
+              <p className="text-[11px] text-brand-ink/50">{totalWebhooks} configured</p>
             </div>
           </div>
         </div>

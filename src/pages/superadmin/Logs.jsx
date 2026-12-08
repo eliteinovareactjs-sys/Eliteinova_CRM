@@ -6,6 +6,7 @@ import {
   Clock, Globe, Monitor, MapPin,
   AlertCircle, CheckCircle2, Copy, Check,
   Layers, ListFilter, User as UserIcon, Tag,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { PROJECTS } from '../../data/mockData';
 
@@ -83,6 +84,21 @@ const projectName = (id) =>
 /* ============================================================
    MAIN COMPONENT
    ============================================================ */
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
+
 export default function Logs() {
   /* ========== STATE ========== */
   const [tab, setTab] = useState('all');
@@ -94,6 +110,9 @@ export default function Logs() {
   const [projectOpen, setProjectOpen] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
   const [viewingLog, setViewingLog] = useState(null);
+  const [rowsOpen, setRowsOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const [copiedId, setCopiedId] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -157,6 +176,17 @@ export default function Logs() {
     // Sort newest first using proper timestamp parsing
     return rows.sort((a, b) => parseTime(b.at) - parseTime(a.at));
   }, [tab, searchQuery, roleFilter, projectFilter, resultFilter]);
+
+  /* ========== PAGINATION ========== */
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(safePage * pageSize, filtered.length);
+  const pageRows = filtered.slice(startIdx, endIdx);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, searchQuery, roleFilter, projectFilter, resultFilter, pageSize]);
 
   /* ========== SUMMARY ========== */
   const summary = useMemo(() => {
@@ -356,6 +386,19 @@ export default function Logs() {
           }}
         />
 
+        <DropdownFilter
+          label="Rows"
+          icon={ListFilter}
+          value={String(pageSize)}
+          options={PAGE_SIZE_OPTIONS.map(String)}
+          open={rowsOpen}
+          onToggle={() => setRowsOpen((s) => !s)}
+          onChange={(v) => {
+            setPageSize(Number(v));
+            setRowsOpen(false);
+          }}
+        />
+
         {hasFilters && (
           <button
             onClick={clearFilters}
@@ -366,21 +409,12 @@ export default function Logs() {
         )}
       </div>
 
-      {/* ========== RESULTS COUNT ========== */}
-      {filtered.length > 0 && (
-        <p className="text-xs text-brand-ink/50">
-          Showing <span className="font-semibold text-brand-ink">{filtered.length}</span> of{' '}
-          <span className="font-semibold text-brand-ink">{DEFAULT_LOGS.length}</span> logs
-          {hasFilters && ' (filtered)'}
-        </p>
-      )}
-
       {/* ================= LOGS LIST ================= */}
       {filtered.length === 0 ? (
         <EmptyState hasFilters={hasFilters} onClear={clearFilters} />
       ) : (
         <div className="space-y-2">
-          {filtered.map((log) => (
+          {pageRows.map((log) => (
             <LogRow
               key={log.id}
               log={log}
@@ -395,6 +429,78 @@ export default function Logs() {
               copied={copiedId === log.id}
             />
           ))}
+        </div>
+      )}
+
+      {/* ================= PAGINATION ================= */}
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)]">
+          <p className="text-xs text-brand-ink/60">
+            Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+            <span className="font-bold text-brand-magenta">{filtered.length}</span> logs
+          </p>
+
+          {totalPages > 1 && (
+            <nav aria-label="Pagination" className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(1)}
+                disabled={safePage === 1}
+                aria-label="First page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronsLeft size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(Math.max(1, safePage - 1))}
+                disabled={safePage === 1}
+                aria-label="Previous page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={14} />
+              </button>
+
+              {getPageNumbers(safePage, totalPages).map((p, i) =>
+                p === '…' ? (
+                  <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    aria-current={p === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                      p === safePage
+                        ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                        : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                disabled={safePage === totalPages}
+                aria-label="Next page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(totalPages)}
+                disabled={safePage === totalPages}
+                aria-label="Last page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronsRight size={14} />
+              </button>
+            </nav>
+          )}
         </div>
       )}
 

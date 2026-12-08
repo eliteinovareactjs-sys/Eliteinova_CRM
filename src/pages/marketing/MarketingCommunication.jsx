@@ -5,7 +5,8 @@ import {
   Filter, ChevronDown, Eye, Pencil, Trash2, Copy,
   FileText, Plus, AlertCircle, MessageCircle,
   Check, Bell, Sparkles, Repeat, Megaphone, CreditCard, CalendarClock,
-  Grid3x3, List, AtSign, History, Smartphone, LayoutTemplate
+  Grid3x3, List, AtSign, History, Smartphone, LayoutTemplate,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 
 /* ═══════════════════════════════════════════════════════════════
@@ -106,6 +107,21 @@ const getChannelFromTab = (tab) => {
   return 'SMS';
 };
 
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════════ */
@@ -116,6 +132,9 @@ export default function MarketingCommunication() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
 
   // Templates & History State
   const [templates, setTemplates] = useState(MOCK_TEMPLATES);
@@ -210,6 +229,37 @@ export default function MarketingCommunication() {
     }
     return rows;
   }, [history, searchQuery]);
+
+  /* ── PAGINATION ── */
+  const templatesPage = useMemo(() => {
+    const total = Math.max(1, Math.ceil(filteredTemplates.length / pageSize));
+    const safe = Math.min(page, total);
+    const start = (safe - 1) * pageSize;
+    const end = Math.min(safe * pageSize, filteredTemplates.length);
+    return {
+      items: filteredTemplates.slice(start, start + pageSize),
+      totalPages: total,
+      safePage: safe,
+      startIdx: start,
+      endIdx: end,
+    };
+  }, [filteredTemplates, page, pageSize]);
+
+  const historyPage = useMemo(() => {
+    const total = Math.max(1, Math.ceil(filteredHistory.length / pageSize));
+    const safe = Math.min(page, total);
+    const start = (safe - 1) * pageSize;
+    const end = Math.min(safe * pageSize, filteredHistory.length);
+    return {
+      items: filteredHistory.slice(start, start + pageSize),
+      totalPages: total,
+      safePage: safe,
+      startIdx: start,
+      endIdx: end,
+    };
+  }, [filteredHistory, page, pageSize]);
+
+  useEffect(() => { setPage(1); }, [tab, searchQuery, categoryFilter, pageSize]);
 
   const tabCounts = useMemo(() => ({
     sms: templates.filter((t) => t.channel === 'SMS').length,
@@ -345,6 +395,14 @@ export default function MarketingCommunication() {
             <DropdownFilter label="Category" icon={Filter} value={categoryFilter} options={['All', ...TEMPLATE_CATEGORIES.map((c) => c.key)]} displayValue={(v) => (v === 'All' ? 'All' : findCategory(v).label)} open={categoryOpen} onToggle={() => setCategoryOpen((s) => !s)} onChange={(v) => { setCategoryFilter(v); setCategoryOpen(false); }} />
           )}
 
+          <DropdownFilter
+            label="Rows" icon={List} value={String(pageSize)}
+            options={PAGE_SIZE_OPTIONS.map(String)}
+            open={rowsOpen}
+            onToggle={() => { setRowsOpen((s) => !s); setCategoryOpen(false); }}
+            onChange={(v) => { setPageSize(Number(v)); setRowsOpen(false); }}
+          />
+
           {tab !== 'history' && (
             <div className="flex items-center gap-1 rounded-full border border-brand-lilac bg-white p-1">
               <button onClick={() => setViewMode('grid')} className={`rounded-full p-1.5 transition-colors ${viewMode === 'grid' ? 'bg-brand-magenta/10 text-brand-magenta' : 'text-brand-ink/50 hover:bg-brand-lilac/30'}`} title="Grid view"><Grid3x3 size={14} /></button>
@@ -381,9 +439,30 @@ export default function MarketingCommunication() {
         {/* CONTENT AREA */}
         <div className="space-y-4">
           {tab !== 'history' && (
-            <TemplatesView templates={filteredTemplates} viewMode={viewMode} onView={setViewingTemplate} onEdit={(t) => { setEditingTemplate(t); setShowTemplateModal(true); }} onDelete={setConfirmDelete} onCopy={(t) => handleCopy(t.id, t.body)} onUse={(t) => handleOpenSend({ channel: t.channel, message: t.body, templateName: t.name })} copiedId={copiedId} onCreate={() => { setEditingTemplate(null); setShowTemplateModal(true); }} />
+            <TemplatesView
+              templates={templatesPage.items}
+              totalTemplates={filteredTemplates.length}
+              pagination={templatesPage}
+              onPageChange={setPage}
+              viewMode={viewMode}
+              onView={setViewingTemplate}
+              onEdit={(t) => { setEditingTemplate(t); setShowTemplateModal(true); }}
+              onDelete={setConfirmDelete}
+              onCopy={(t) => handleCopy(t.id, t.body)}
+              onUse={(t) => handleOpenSend({ channel: t.channel, message: t.body, templateName: t.name })}
+              copiedId={copiedId}
+              onCreate={() => { setEditingTemplate(null); setShowTemplateModal(true); }}
+            />
           )}
-          {tab === 'history' && <HistoryView messages={filteredHistory} viewMode={viewMode} />}
+          {tab === 'history' && (
+            <HistoryView
+              messages={historyPage.items}
+              totalMessages={filteredHistory.length}
+              pagination={historyPage}
+              onPageChange={setPage}
+              viewMode={viewMode}
+            />
+          )}
         </div>
 
         {/* MODALS & DRAWERS */}
@@ -509,7 +588,7 @@ function DropdownFilter({ label, icon: Icon, value, options, open, onToggle, onC
    TEMPLATES VIEW
    ═══════════════════════════════════════════════════════════════ */
 
-function TemplatesView({ templates, viewMode, onView, onEdit, onDelete, onCopy, onUse, copiedId, onCreate }) {
+function TemplatesView({ templates, totalTemplates, pagination, onPageChange, viewMode, onView, onEdit, onDelete, onCopy, onUse, copiedId, onCreate }) {
   if (templates.length === 0) {
     return (
       <div className="card flex flex-col items-center gap-3 py-16 text-center">
@@ -526,8 +605,11 @@ function TemplatesView({ templates, viewMode, onView, onEdit, onDelete, onCopy, 
   }
 
   return (
-    <div className="card !p-0 overflow-hidden">
-      <ul className="divide-y divide-brand-lilac/40">{templates.map((t) => <TemplateRow key={t.id} template={t} onView={onView} onEdit={onEdit} onDelete={onDelete} onCopy={onCopy} onUse={onUse} copiedId={copiedId} />)}</ul>
+    <div className="space-y-4">
+      <div className="card !p-0 overflow-hidden">
+        <ul className="divide-y divide-brand-lilac/40">{templates.map((t) => <TemplateRow key={t.id} template={t} onView={onView} onEdit={onEdit} onDelete={onDelete} onCopy={onCopy} onUse={onUse} copiedId={copiedId} />)}</ul>
+      </div>
+      <PaginationControls pagination={pagination} totalItems={totalTemplates} onPageChange={onPageChange} label="templates" />
     </div>
   );
 }
@@ -601,7 +683,7 @@ function TemplateRow({ template: t, onView, onEdit, onDelete, onCopy, onUse, cop
    HISTORY VIEW
    ═══════════════════════════════════════════════════════════════ */
 
-function HistoryView({ messages, viewMode }) {
+function HistoryView({ messages, totalMessages, pagination, onPageChange, viewMode }) {
   if (messages.length === 0) {
     return (
       <div className="card flex flex-col items-center gap-3 py-16 text-center">
@@ -642,6 +724,7 @@ function HistoryView({ messages, viewMode }) {
   }
 
   return (
+  <div className="space-y-4">
     <div className="card !p-0 overflow-x-auto">
       <table className="w-full min-w-[750px] table-fixed text-left text-sm">
         <thead className="border-b border-brand-lilac/60 bg-brand-mist/40 text-[10px] font-bold uppercase tracking-wider text-brand-ink/60">
@@ -675,6 +758,8 @@ function HistoryView({ messages, viewMode }) {
           })}
         </tbody>
       </table>
+    </div>
+    <PaginationControls pagination={pagination} totalItems={totalMessages} onPageChange={onPageChange} label="messages" />
     </div>
   );
 }
@@ -952,6 +1037,63 @@ function SendMessageModal({ prefill, templates, onClose, onSend }) {
         </div>
       </form>
     </ModalShell>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PAGINATION CONTROLS
+   ═══════════════════════════════════════════════════════════════ */
+function PaginationControls({ pagination, totalItems, onPageChange, label }) {
+  if (!pagination || totalItems === 0) return null;
+  const { totalPages, safePage, startIdx, endIdx } = pagination;
+
+  const navBtn = 'flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40';
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+      <p className="text-xs text-brand-ink/60">
+        Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+        <span className="font-bold text-brand-magenta">{totalItems}</span> {label || 'items'}
+      </p>
+
+      {totalPages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1">
+          <button type="button" onClick={() => onPageChange(1)} disabled={safePage === 1} aria-label="First page" className={navBtn}>
+            <ChevronsLeft size={14} />
+          </button>
+          <button type="button" onClick={() => onPageChange(Math.max(1, safePage - 1))} disabled={safePage === 1} aria-label="Previous page" className={navBtn}>
+            <ChevronLeft size={14} />
+          </button>
+
+          {getPageNumbers(safePage, totalPages).map((p, i) =>
+            p === '…' ? (
+              <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange(p)}
+                aria-current={p === safePage ? 'page' : undefined}
+                className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                  p === safePage
+                    ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                    : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                }`}
+              >
+                {p}
+              </button>
+            )
+          )}
+
+          <button type="button" onClick={() => onPageChange(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages} aria-label="Next page" className={navBtn}>
+            <ChevronRight size={14} />
+          </button>
+          <button type="button" onClick={() => onPageChange(totalPages)} disabled={safePage === totalPages} aria-label="Last page" className={navBtn}>
+            <ChevronsRight size={14} />
+          </button>
+        </nav>
+      )}
+    </div>
   );
 }
 

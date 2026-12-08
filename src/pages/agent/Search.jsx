@@ -11,7 +11,8 @@ import {
   Target, Hash, Copy, PhoneMissed, RotateCcw, ArrowRightLeft, BookmarkPlus,
   AlertTriangle, Link2, CalendarClock, Trash2,
   CheckSquare, Square, UserPlus, Plus, Send, User, Shield,
-  TrendingUp, Timer, ClipboardList,
+  TrendingUp, Timer, ClipboardList, ListFilter, ChevronLeft,
+  ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LEADS } from '../../data/mockData';
@@ -68,6 +69,21 @@ const SOURCE_OPTIONS          = ['All', 'Facebook Campaign', 'Google Ads', 'Refe
 const CAMPAIGN_OPTIONS        = ['All', 'Q3 Outreach', 'Diwali Promo', 'Referral Drive', 'Festive Offers'];
 const PRIORITY_OPTIONS        = ['All', 'High', 'Medium', 'Low'];
 const CONTACT_STATUS_OPTIONS  = ['All', 'Never Contacted', 'Contacted', 'Connected', 'No Response', 'Wrong Number'];
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
 
 const EMPTY_FILTERS = {
   status: 'All',
@@ -312,6 +328,9 @@ export default function Search() {
   const [toast, setToast]                     = useState(null);
   const [selectedIds, setSelectedIds]         = useState([]);
   const [pinnedIds, setPinnedIds]             = useState([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
 
   const [records, setRecords] = useState(() =>
     buildSearchableRecords(user?.name || 'Agent', activeWebsiteId)
@@ -484,6 +503,18 @@ export default function Search() {
 
     return results;
   }, [records, query, filters, activeTab, sortBy, searchMode, searchWithin, searchScope, pinnedIds]);
+
+  /* ── PAGINATION ── */
+  const totalPages = Math.max(1, Math.ceil(scoredRecords.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(safePage * pageSize, scoredRecords.length);
+  const pageRows = scoredRecords.slice(startIdx, startIdx + pageSize);
+
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds([]);
+  }, [activeTab, filters, query, searchScope, pageSize]);
 
   /* ---------- DUPLICATES ---------- */
   const duplicates = useMemo(() => {
@@ -780,22 +811,38 @@ export default function Search() {
 
         {/* ================= SEARCH WITHIN RESULTS ================= */}
         {scoredRecords.length > 0 && (
-          <div className="relative">
-            <SearchIcon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-ink/40" />
-            <input
-              value={searchWithin}
-              onChange={(e) => setSearchWithin(e.target.value)}
-              placeholder={`Search within ${scoredRecords.length} results…`}
-              className="w-full rounded-full border border-brand-lilac bg-white py-2.5 pl-10 pr-10 text-xs outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
-            />
-            {searchWithin && (
-              <button
-                onClick={() => setSearchWithin('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 hover:bg-brand-lilac"
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[200px] flex-1">
+              <SearchIcon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-ink/40" />
+              <input
+                value={searchWithin}
+                onChange={(e) => setSearchWithin(e.target.value)}
+                placeholder={`Search within ${scoredRecords.length} results…`}
+                className="w-full rounded-full border border-brand-lilac bg-white py-2.5 pl-10 pr-10 text-xs outline-none focus:border-brand-magenta focus:ring-2 focus:ring-brand-magenta/15"
+              />
+              {searchWithin && (
+                <button
+                  onClick={() => setSearchWithin('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 hover:bg-brand-lilac"
+                >
+                  <X size={12} className="text-brand-ink/50" />
+                </button>
+              )}
+            </div>
+
+            <div className="relative inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-3 py-2.5 text-sm font-medium text-brand-ink hover:bg-brand-lilac/40">
+              <ListFilter size={14} className="text-brand-magenta" />
+              <span className="text-brand-ink/60">Rows:</span>
+              <select
+                value={String(pageSize)}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setRowsOpen(false); }}
+                className="bg-transparent font-semibold text-brand-magenta outline-none"
               >
-                <X size={12} className="text-brand-ink/50" />
-              </button>
-            )}
+                {PAGE_SIZE_OPTIONS.map((n) => (
+                  <option key={n} value={String(n)}>{n}</option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
 
@@ -863,22 +910,94 @@ export default function Search() {
             onFollowUp={handleFollowUp}
           />
         ) : (
-          <div className="space-y-2">
-            {scoredRecords.map((r) => (
-              <ResultRow
-                key={r.id}
-                record={r}
-                query={query}
-                isDuplicate={duplicates.has(normalizePhone(r.mobile))}
-                isPinned={pinnedIds.includes(r.id)}
-                onPin={() => togglePin(r.id)}
-                onView={() => { addRecentSearch(r.name); setSelectedRecord(r); }}
-                onCall={() => handleCall(r)}
-                onWhatsApp={() => handleWhatsApp(r)}
-                onFollowUp={() => handleFollowUp(r)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="space-y-2">
+              {pageRows.map((r) => (
+                <ResultRow
+                  key={r.id}
+                  record={r}
+                  query={query}
+                  isDuplicate={duplicates.has(normalizePhone(r.mobile))}
+                  isPinned={pinnedIds.includes(r.id)}
+                  onPin={() => togglePin(r.id)}
+                  onView={() => { addRecentSearch(r.name); setSelectedRecord(r); }}
+                  onCall={() => handleCall(r)}
+                  onWhatsApp={() => handleWhatsApp(r)}
+                  onFollowUp={() => handleFollowUp(r)}
+                />
+              ))}
+            </div>
+
+            {/* PAGINATION FOOTER */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+              <p className="text-xs text-brand-ink/60">
+                Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+                <span className="font-bold text-brand-magenta">{scoredRecords.length}</span> results
+              </p>
+
+              {totalPages > 1 && (
+                <nav aria-label="Pagination" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage(1)}
+                    disabled={safePage === 1}
+                    aria-label="First page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.max(1, safePage - 1))}
+                    disabled={safePage === 1}
+                    aria-label="Previous page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+
+                  {getPageNumbers(safePage, totalPages).map((p, i) =>
+                    p === '…' ? (
+                      <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                    ) : (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPage(p)}
+                        aria-current={p === safePage ? 'page' : undefined}
+                        className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                          p === safePage
+                            ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                            : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                    disabled={safePage === totalPages}
+                    aria-label="Next page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(totalPages)}
+                    disabled={safePage === totalPages}
+                    aria-label="Last page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsRight size={14} />
+                  </button>
+                </nav>
+              )}
+            </div>
+          </>
         )}
 
         {/* ================= DRAWERS / MODALS ================= */}

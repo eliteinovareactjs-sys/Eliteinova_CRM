@@ -47,6 +47,20 @@ const LEAD_GROUPS = [
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const STORAGE_PREFIX = 'campaigns:';
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -127,6 +141,8 @@ export default function Campaigns() {
   const [typeOpen, setTypeOpen] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [viewMode, setViewMode] = useState('grid');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const [toast, setToast] = useState(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -187,6 +203,15 @@ export default function Campaigns() {
     }
     return rows;
   }, [allCampaigns, statusFilter, typeFilter, searchQuery]);
+
+  /* ── PAGINATION ── */
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(safePage * pageSize, filtered.length);
+  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+  useEffect(() => { setPage(1); }, [statusFilter, typeFilter, searchQuery, pageSize]);
 
   /* ── Summary (filtered — label says "of shown") ── */
   const summary = useMemo(() => {
@@ -440,6 +465,20 @@ export default function Campaigns() {
             </button>
           )}
 
+          <div className="relative inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-3 py-2.5 text-sm font-medium text-brand-ink hover:bg-brand-lilac/40">
+            <List size={14} className="text-brand-magenta" />
+            <span className="text-brand-ink/60">Rows:</span>
+            <select
+              value={String(pageSize)}
+              onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+              className="bg-transparent font-semibold text-brand-magenta outline-none"
+            >
+              {PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={String(n)}>{n}</option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex items-center gap-1 rounded-full border border-brand-lilac bg-white p-1">
             <button
               onClick={() => setViewMode('grid')}
@@ -465,44 +504,118 @@ export default function Campaigns() {
             onClear={clearFilters}
             onCreate={() => setShowCreateModal(true)}
           />
-        ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((c) => (
-              <CampaignCard
-                key={c.id}
-                campaign={c}
-                agentName={agentName}
-                onView={() => setViewingCampaign(c)}
-                onEdit={() => setEditingCampaign(c)}
-                onToggle={() => handleToggleStatus(c.id, c.status)}
-                onMonitoring={() => setMonitoringCampaign(c)}
-                menuOpenId={menuOpenId}
-                setMenuOpenId={setMenuOpenId}
-                onDuplicate={() => handleDuplicate(c)}
-                onComplete={() => handleComplete(c.id)}
-                onDelete={() => { setConfirmDelete(c); setMenuOpenId(null); }}
-              />
-            ))}
-          </div>
         ) : (
-          <div className="space-y-2">
-            {filtered.map((c) => (
-              <CampaignRow
-                key={c.id}
-                campaign={c}
-                agentName={agentName}
-                onView={() => setViewingCampaign(c)}
-                onEdit={() => setEditingCampaign(c)}
-                onToggle={() => handleToggleStatus(c.id, c.status)}
-                onMonitoring={() => setMonitoringCampaign(c)}
-                menuOpenId={menuOpenId}
-                setMenuOpenId={setMenuOpenId}
-                onDuplicate={() => handleDuplicate(c)}
-                onComplete={() => handleComplete(c.id)}
-                onDelete={() => { setConfirmDelete(c); setMenuOpenId(null); }}
-              />
-            ))}
-          </div>
+          <>
+            {viewMode === 'grid' ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {pageRows.map((c) => (
+                  <CampaignCard
+                    key={c.id}
+                    campaign={c}
+                    agentName={agentName}
+                    onView={() => setViewingCampaign(c)}
+                    onEdit={() => setEditingCampaign(c)}
+                    onToggle={() => handleToggleStatus(c.id, c.status)}
+                    onMonitoring={() => setMonitoringCampaign(c)}
+                    menuOpenId={menuOpenId}
+                    setMenuOpenId={setMenuOpenId}
+                    onDuplicate={() => handleDuplicate(c)}
+                    onComplete={() => handleComplete(c.id)}
+                    onDelete={() => { setConfirmDelete(c); setMenuOpenId(null); }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {pageRows.map((c) => (
+                  <CampaignRow
+                    key={c.id}
+                    campaign={c}
+                    agentName={agentName}
+                    onView={() => setViewingCampaign(c)}
+                    onEdit={() => setEditingCampaign(c)}
+                    onToggle={() => handleToggleStatus(c.id, c.status)}
+                    onMonitoring={() => setMonitoringCampaign(c)}
+                    menuOpenId={menuOpenId}
+                    setMenuOpenId={setMenuOpenId}
+                    onDuplicate={() => handleDuplicate(c)}
+                    onComplete={() => handleComplete(c.id)}
+                    onDelete={() => { setConfirmDelete(c); setMenuOpenId(null); }}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* PAGINATION FOOTER */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+              <p className="text-xs text-brand-ink/60">
+                Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+                <span className="font-bold text-brand-magenta">{filtered.length}</span> campaigns
+              </p>
+
+              {totalPages > 1 && (
+                <nav aria-label="Pagination" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage(1)}
+                    disabled={safePage === 1}
+                    aria-label="First page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.max(1, safePage - 1))}
+                    disabled={safePage === 1}
+                    aria-label="Previous page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+
+                  {getPageNumbers(safePage, totalPages).map((p, i) =>
+                    p === '…' ? (
+                      <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                    ) : (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPage(p)}
+                        aria-current={p === safePage ? 'page' : undefined}
+                        className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                          p === safePage
+                            ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                            : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                    disabled={safePage === totalPages}
+                    aria-label="Next page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(totalPages)}
+                    disabled={safePage === totalPages}
+                    aria-label="Last page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsRight size={14} />
+                  </button>
+                </nav>
+              )}
+            </div>
+          </>
         )}
 
         {/* ═══ MODALS ═══ */}

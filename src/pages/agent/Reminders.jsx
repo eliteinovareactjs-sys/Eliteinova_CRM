@@ -53,6 +53,21 @@ const OUTCOME_OPTIONS = [
   'Converted', 'Other',
 ];
 
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
+
 /* ================================================================
    HELPERS
    ================================================================ */
@@ -209,6 +224,9 @@ export default function Reminders() {
   const [calling, setCalling] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [tick, setTick] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
 
   useEffect(() => {
     const i = setInterval(() => setTick((t) => t + 1), 30000);
@@ -294,6 +312,15 @@ export default function Reminders() {
       return `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
     });
   }, [timedReminders, activeTab, quickFilter, typeFilter, priorityFilter, searchQuery]);
+
+  /* ── PAGINATION ── */
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(safePage * pageSize, filtered.length);
+  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+  useEffect(() => { setPage(1); }, [activeTab, quickFilter, typeFilter, priorityFilter, searchQuery, pageSize]);
 
   const updateReminder = (id, patch) =>
     setReminders((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -567,6 +594,14 @@ export default function Reminders() {
             onChange={setPriorityFilter}
           />
 
+          <DropdownFilter
+            label="Rows"
+            icon={List}
+            value={String(pageSize)}
+            options={PAGE_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))}
+            onChange={(v) => { setPageSize(Number(v)); setRowsOpen(false); }}
+          />
+
           <span className="inline-flex items-center gap-2 rounded-full border border-brand-lilac bg-white px-4 py-2.5 text-sm font-semibold text-brand-ink">
             <ListFilter size={14} className="text-brand-magenta" />
             Showing: <span className="text-brand-magenta">{filtered.length}</span>
@@ -576,36 +611,110 @@ export default function Reminders() {
         {/* ================= LIST / GRID ================= */}
         {filtered.length === 0 ? (
           <EmptyState tab={activeTab} />
-        ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filtered.map((r) => (
-              <ReminderCard
-                key={r.id}
-                reminder={r}
-                onView={() => setSelected(r)}
-                onComplete={() => setShowComplete(r)}
-                onSnooze={() => setShowSnooze(r)}
-                onCall={() => handleCall(r)}
-                onReschedule={() => setShowReschedule(r)}
-                onSkip={() => handleSkip(r)}
-              />
-            ))}
-          </div>
         ) : (
-          <div className="space-y-2">
-            {filtered.map((r) => (
-              <ReminderRow
-                key={r.id}
-                reminder={r}
-                onView={() => setSelected(r)}
-                onComplete={() => setShowComplete(r)}
-                onSnooze={() => setShowSnooze(r)}
-                onCall={() => handleCall(r)}
-                onReschedule={() => setShowReschedule(r)}
-                onSkip={() => handleSkip(r)}
-              />
-            ))}
-          </div>
+          <>
+            {viewMode === 'grid' ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {pageRows.map((r) => (
+                  <ReminderCard
+                    key={r.id}
+                    reminder={r}
+                    onView={() => setSelected(r)}
+                    onComplete={() => setShowComplete(r)}
+                    onSnooze={() => setShowSnooze(r)}
+                    onCall={() => handleCall(r)}
+                    onReschedule={() => setShowReschedule(r)}
+                    onSkip={() => handleSkip(r)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {pageRows.map((r) => (
+                  <ReminderRow
+                    key={r.id}
+                    reminder={r}
+                    onView={() => setSelected(r)}
+                    onComplete={() => setShowComplete(r)}
+                    onSnooze={() => setShowSnooze(r)}
+                    onCall={() => handleCall(r)}
+                    onReschedule={() => setShowReschedule(r)}
+                    onSkip={() => handleSkip(r)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* PAGINATION FOOTER */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+              <p className="text-xs text-brand-ink/60">
+                Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+                <span className="font-bold text-brand-magenta">{filtered.length}</span> reminders
+              </p>
+
+              {totalPages > 1 && (
+                <nav aria-label="Pagination" className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage(1)}
+                    disabled={safePage === 1}
+                    aria-label="First page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.max(1, safePage - 1))}
+                    disabled={safePage === 1}
+                    aria-label="Previous page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+
+                  {getPageNumbers(safePage, totalPages).map((p, i) =>
+                    p === '…' ? (
+                      <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                    ) : (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPage(p)}
+                        aria-current={p === safePage ? 'page' : undefined}
+                        className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                          p === safePage
+                            ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                            : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                    disabled={safePage === totalPages}
+                    aria-label="Next page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(totalPages)}
+                    disabled={safePage === totalPages}
+                    aria-label="Last page"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronsRight size={14} />
+                  </button>
+                </nav>
+              )}
+            </div>
+          </>
         )}
 
         {/* ================= DRAWER / MODALS ================= */}

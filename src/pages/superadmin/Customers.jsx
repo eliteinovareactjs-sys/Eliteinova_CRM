@@ -1,11 +1,27 @@
 // src/pages/superadmin/Customers.jsx
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Search, Users, Phone, Mail, Building2, Eye, Activity, Clock,
   FileText, X, Check, Award, PhoneCall, PhoneIncoming, PhoneOutgoing,
   PhoneMissed, ChevronRight, Calendar, TrendingUp, TrendingDown, Pause,
+  ChevronLeft, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { CUSTOMERS, PROJECTS, CALLS } from '../../data/mockData';
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
 
 export default function Customers() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -13,6 +29,9 @@ export default function Customers() {
   const [projectFilter, setProjectFilter] = useState('All');
   const [statusOpen, setStatusOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
+  const [rowsOpen, setRowsOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
 
   /* ========== DRAWERS ========== */
   const [viewingCustomer, setViewingCustomer] = useState(null);
@@ -32,6 +51,17 @@ export default function Customers() {
       return true;
     });
   }, [searchQuery, statusFilter, projectFilter]);
+
+  /* ========== PAGINATION ========== */
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(safePage * pageSize, filtered.length);
+  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, statusFilter, projectFilter, pageSize]);
 
   /* ========== SUMMARY ========== */
   const summary = useMemo(() => {
@@ -131,7 +161,7 @@ export default function Customers() {
           )}
         </div>
 
-        <DropdownFilter
+                <DropdownFilter
           label="Project"
           value={projectFilter}
           options={['All', ...PROJECTS.map((p) => p.id)]}
@@ -140,6 +170,7 @@ export default function Customers() {
           onToggle={() => {
             setProjectOpen((s) => !s);
             setStatusOpen(false);
+            setRowsOpen(false);
           }}
           onChange={(v) => {
             setProjectFilter(v);
@@ -155,10 +186,27 @@ export default function Customers() {
           onToggle={() => {
             setStatusOpen((s) => !s);
             setProjectOpen(false);
+            setRowsOpen(false);
           }}
           onChange={(v) => {
             setStatusFilter(v);
             setStatusOpen(false);
+          }}
+        />
+
+        <DropdownFilter
+          label="Rows"
+          value={String(pageSize)}
+          options={PAGE_SIZE_OPTIONS.map(String)}
+          open={rowsOpen}
+          onToggle={() => {
+            setRowsOpen((s) => !s);
+            setStatusOpen(false);
+            setProjectOpen(false);
+          }}
+          onChange={(v) => {
+            setPageSize(Number(v));
+            setRowsOpen(false);
           }}
         />
 
@@ -211,7 +259,7 @@ export default function Customers() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => (
+                pageRows.map((c) => (
                   <tr
                     key={c.id}
                     className="border-t border-brand-lilac/60 hover:bg-brand-mist/60"
@@ -289,6 +337,78 @@ export default function Customers() {
           </table>
         </div>
       </div>
+
+      {/* ================= PAGINATION ================= */}
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)]">
+          <p className="text-xs text-brand-ink/60">
+            Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+            <span className="font-bold text-brand-magenta">{filtered.length}</span> customers
+          </p>
+
+          {totalPages > 1 && (
+            <nav aria-label="Pagination" className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(1)}
+                disabled={safePage === 1}
+                aria-label="First page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronsLeft size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(Math.max(1, safePage - 1))}
+                disabled={safePage === 1}
+                aria-label="Previous page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={14} />
+              </button>
+
+              {getPageNumbers(safePage, totalPages).map((p, i) =>
+                p === '…' ? (
+                  <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                ) : (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPage(p)}
+                    aria-current={p === safePage ? 'page' : undefined}
+                    className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                      p === safePage
+                        ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                        : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                disabled={safePage === totalPages}
+                aria-label="Next page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(totalPages)}
+                disabled={safePage === totalPages}
+                aria-label="Last page"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronsRight size={14} />
+              </button>
+            </nav>
+          )}
+        </div>
+      )}
 
       {/* ================= DRAWERS ================= */}
       {viewingCustomer && (

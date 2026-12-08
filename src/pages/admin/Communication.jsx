@@ -61,8 +61,22 @@ const VARIABLES = [
 ];
 
 const STORAGE_PREFIX = 'comm:';
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
 const TAB_TO_CHANNEL = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'Email' };
 const CHANNEL_TO_TAB = { SMS: 'sms', WhatsApp: 'whatsapp', Email: 'email' };
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
 
 const STATUS_STYLES = {
   Delivered: { chip: 'bg-emerald-100 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', icon: CheckCircle2 },
@@ -204,6 +218,9 @@ export default function Communication() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
   const [viewingTemplate, setViewingTemplate] = useState(null);
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
@@ -266,6 +283,37 @@ export default function Communication() {
     /* ✅ Sort by id (newest first) — more reliable than alphabetical date string */
     return rows.sort((a, b) => String(b.id).localeCompare(String(a.id)));
   }, [messages, statusFilter, searchQuery]);
+
+  /* ── PAGINATION ── */
+  const messagesPage = useMemo(() => {
+    const total = Math.max(1, Math.ceil(filteredMessages.length / pageSize));
+    const safe = Math.min(page, total);
+    const start = (safe - 1) * pageSize;
+    const end = Math.min(safe * pageSize, filteredMessages.length);
+    return {
+      items: filteredMessages.slice(start, start + pageSize),
+      totalPages: total,
+      safePage: safe,
+      startIdx: start,
+      endIdx: end,
+    };
+  }, [filteredMessages, page, pageSize]);
+
+  const templatesPage = useMemo(() => {
+    const total = Math.max(1, Math.ceil(templatesByChannel.length / pageSize));
+    const safe = Math.min(page, total);
+    const start = (safe - 1) * pageSize;
+    const end = Math.min(safe * pageSize, templatesByChannel.length);
+    return {
+      items: templatesByChannel.slice(start, start + pageSize),
+      totalPages: total,
+      safePage: safe,
+      startIdx: start,
+      endIdx: end,
+    };
+  }, [templatesByChannel, page, pageSize]);
+
+  useEffect(() => { setPage(1); }, [tab, searchQuery, statusFilter, categoryFilter, pageSize]);
 
   const summary = useMemo(() => {
     const total = messages.length;
@@ -682,6 +730,14 @@ export default function Communication() {
               />
             )}
 
+            <DropdownFilter
+              label="Rows" icon={List} value={String(pageSize)}
+              options={PAGE_SIZE_OPTIONS.map(String)}
+              open={rowsOpen}
+              onToggle={() => { setRowsOpen((s) => !s); setStatusOpen(false); setCategoryOpen(false); }}
+              onChange={(v) => { setPageSize(Number(v)); setRowsOpen(false); }}
+            />
+
             {['sms', 'whatsapp', 'email'].includes(tab) && (
               <div className="flex items-center gap-1 rounded-full border border-brand-lilac bg-white p-1">
                 <button
@@ -762,7 +818,10 @@ export default function Communication() {
         {/* ═══ TAB CONTENT ═══ */}
         {['sms', 'whatsapp', 'email'].includes(tab) && (
           <TemplatesTab
-            templates={templatesByChannel}
+            templates={templatesPage.items}
+            totalTemplates={templatesByChannel.length}
+            pagination={templatesPage}
+            onPageChange={setPage}
             channel={TAB_TO_CHANNEL[tab]}
             viewMode={viewMode}
             onCreate={() => handleOpenCreate()}
@@ -777,7 +836,10 @@ export default function Communication() {
 
         {tab === 'logs' && (
           <LogsTab
-            messages={filteredMessages}
+            messages={messagesPage.items}
+            totalMessages={filteredMessages.length}
+            pagination={messagesPage}
+            onPageChange={setPage}
             viewMode={viewMode}
             onView={setViewingMessage}
             onCopy={(m) => handleCopy(m.id, m.message)}
@@ -1008,7 +1070,7 @@ function DropdownFilter({ label, icon: Icon, value, options, open, onToggle, onC
 /* ═══════════════════════════════════════════════════════════════
    TEMPLATES TAB
    ═══════════════════════════════════════════════════════════════ */
-function TemplatesTab({ templates, channel, viewMode, onCreate, onEdit, onDelete, onUse, onCopy, copiedId, onView }) {
+function TemplatesTab({ templates, totalTemplates, pagination, onPageChange, channel, viewMode, onCreate, onEdit, onDelete, onUse, onCopy, copiedId, onView }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -1064,6 +1126,7 @@ function TemplatesTab({ templates, channel, viewMode, onCreate, onEdit, onDelete
           </ul>
         </div>
       )}
+      <PaginationControls pagination={pagination} totalItems={totalTemplates} onPageChange={onPageChange} label="templates" />
     </div>
   );
 }
@@ -1245,7 +1308,7 @@ function TemplateRow({ template: t, onView, onEdit, onDelete, onUse, onCopy, cop
 /* ═══════════════════════════════════════════════════════════════
    LOGS TAB
    ═══════════════════════════════════════════════════════════════ */
-function LogsTab({ messages, viewMode, onView, onCopy, copiedId }) {
+function LogsTab({ messages, totalMessages, pagination, onPageChange, viewMode, onView, onCopy, copiedId }) {
   if (messages.length === 0) {
     return (
       <EmptyState
@@ -1267,12 +1330,15 @@ function LogsTab({ messages, viewMode, onView, onCopy, copiedId }) {
   }
 
   return (
-    <div className="card !p-0 overflow-hidden">
-      <ul className="divide-y divide-brand-lilac/40">
-        {messages.map((m) => (
-          <MessageRow key={m.id} message={m} onView={onView} onCopy={onCopy} copiedId={copiedId} />
-        ))}
-      </ul>
+    <div className="space-y-4">
+      <div className="card !p-0 overflow-hidden">
+        <ul className="divide-y divide-brand-lilac/40">
+          {messages.map((m) => (
+            <MessageRow key={m.id} message={m} onView={onView} onCopy={onCopy} copiedId={copiedId} />
+          ))}
+        </ul>
+      </div>
+      <PaginationControls pagination={pagination} totalItems={totalMessages} onPageChange={onPageChange} label="messages" />
     </div>
   );
 }
@@ -2047,6 +2113,63 @@ function MessageDetailsDrawer({ message: m, onClose, onCopy }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PAGINATION CONTROLS
+   ═══════════════════════════════════════════════════════════════ */
+function PaginationControls({ pagination, totalItems, onPageChange, label }) {
+  if (!pagination || totalItems === 0) return null;
+  const { totalPages, safePage, startIdx, endIdx } = pagination;
+
+  const navBtn = 'flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40';
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+      <p className="text-xs text-brand-ink/60">
+        Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+        <span className="font-bold text-brand-magenta">{totalItems}</span> {label || 'items'}
+      </p>
+
+      {totalPages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1">
+          <button type="button" onClick={() => onPageChange(1)} disabled={safePage === 1} aria-label="First page" className={navBtn}>
+            <ChevronsLeft size={14} />
+          </button>
+          <button type="button" onClick={() => onPageChange(Math.max(1, safePage - 1))} disabled={safePage === 1} aria-label="Previous page" className={navBtn}>
+            <ChevronLeft size={14} />
+          </button>
+
+          {getPageNumbers(safePage, totalPages).map((p, i) =>
+            p === '…' ? (
+              <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange(p)}
+                aria-current={p === safePage ? 'page' : undefined}
+                className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                  p === safePage
+                    ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                    : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                }`}
+              >
+                {p}
+              </button>
+            )
+          )}
+
+          <button type="button" onClick={() => onPageChange(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages} aria-label="Next page" className={navBtn}>
+            <ChevronRight size={14} />
+          </button>
+          <button type="button" onClick={() => onPageChange(totalPages)} disabled={safePage === totalPages} aria-label="Last page" className={navBtn}>
+            <ChevronsRight size={14} />
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

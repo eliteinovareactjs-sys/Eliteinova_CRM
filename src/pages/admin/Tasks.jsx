@@ -11,6 +11,7 @@ import {
   PhoneIncoming, PhoneOutgoing, Mail, MessageCircle, XCircle, Play,
   Inbox, Activity, TrendingUp, Award, Crown, Grid3x3, List,
   MoreHorizontal, ArrowRightLeft, UserMinus, LogIn, LogOut, Pause,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -75,7 +76,7 @@ const STORAGE_PREFIX = 'tasks:';
    HELPERS
    ═══════════════════════════════════════════════════════════════ */
 const uid = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
 
 const loadState = (key, fallback) => {
   try {
@@ -164,6 +165,8 @@ export default function Tasks() {
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [viewMode, setViewMode] = useState('list');
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
 
   /* Modals */
   const [showTaskModal, setShowTaskModal] = useState(false);
@@ -367,6 +370,18 @@ export default function Tasks() {
       setConfirmDelete(null);
     }
   };
+
+  const rowsDropdown = (
+    <DropdownFilter
+      label="Rows"
+      icon={List}
+      value={String(pageSize)}
+      options={PAGE_SIZE_OPTIONS.map(String)}
+      open={rowsOpen}
+      onToggle={() => { setRowsOpen((s) => !s); setStatusOpen(false); setPriorityOpen(false); }}
+      onChange={(v) => { setPageSize(Number(v)); setRowsOpen(false); }}
+    />
+  );
 
   const hasFilters = searchQuery || statusFilter !== 'All' || priorityFilter !== 'All';
 
@@ -586,6 +601,7 @@ export default function Tasks() {
               onToggle={() => { setPriorityOpen((s) => !s); setStatusOpen(false); }}
               onChange={(v) => { setPriorityFilter(v); setPriorityOpen(false); }}
             />
+            {rowsDropdown}
 
             <div className="flex items-center gap-1 rounded-full border border-brand-lilac bg-white p-1">
               <button
@@ -623,10 +639,13 @@ export default function Tasks() {
           </div>
         )}
 
+        {tab !== 'tasks' && <div className="flex justify-end">{rowsDropdown}</div>}
+
         {/* ═══ TAB CONTENT ═══ */}
         {tab === 'tasks' && (
-          <TasksTab
+          <TasksTab pageSize={pageSize}
             tasks={filteredTasks}
+            resetKey={`${activeWebsiteId}|${searchQuery}|${statusFilter}|${priorityFilter}`}
             viewMode={viewMode}
             hasFilters={hasFilters}
             onClear={clearFilters}
@@ -640,7 +659,7 @@ export default function Tasks() {
         )}
 
         {tab === 'reminders' && (
-          <RemindersTab
+          <RemindersTab pageSize={pageSize}
             reminders={reminders}
             onCreate={() => { setEditingReminder(null); setShowReminderModal(true); }}
             onEdit={(r) => { setEditingReminder(r); setShowReminderModal(true); }}
@@ -652,7 +671,7 @@ export default function Tasks() {
         )}
 
         {tab === 'notifications' && (
-          <NotificationsTab
+          <NotificationsTab pageSize={pageSize}
             notifications={notifications}
             unreadCount={unreadNotifs}
             onCreate={() => setShowNotificationModal(true)}
@@ -782,6 +801,80 @@ export default function Tasks() {
 
         {toast && <Toast message={toast.msg} type={toast.type} />}
       </div>
+    </div>
+  );
+}
+
+/* ═══ PAGINATION ═══ */
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
+
+function usePagination(items, pageSize, resetKey = '') {
+  const [page, setPage] = useState(1);
+
+  useEffect(() => { setPage(1); }, [resetKey, pageSize]);
+
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, total);
+
+  return {
+    pageRows: items.slice(startIdx, endIdx),
+    barProps: { total, totalPages, safePage, startIdx, endIdx, setPage },
+  };
+}
+
+function PaginationBar({ label, total, totalPages, safePage, startIdx, endIdx, setPage }) {
+  const arrow = 'flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40';
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)]">
+      <p className="text-xs text-brand-ink/60">
+        Showing <span className="font-bold text-brand-ink">{startIdx + 1}–{endIdx}</span> of{' '}
+        <span className="font-bold text-brand-magenta">{total}</span> {label}
+      </p>
+      {totalPages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1">
+          <button type="button" onClick={() => setPage(1)} disabled={safePage === 1} aria-label="First page" className={arrow}><ChevronsLeft size={14} /></button>
+          <button type="button" onClick={() => setPage(safePage - 1)} disabled={safePage === 1} aria-label="Previous page" className={arrow}><ChevronLeft size={14} /></button>
+
+          {getPageNumbers(safePage, totalPages).map((p, i) =>
+            p === '…' ? (
+              <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPage(p)}
+                aria-current={p === safePage ? 'page' : undefined}
+                className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                  p === safePage
+                    ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                    : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                }`}
+              >
+                {p}
+              </button>
+            )
+          )}
+
+          <button type="button" onClick={() => setPage(safePage + 1)} disabled={safePage === totalPages} aria-label="Next page" className={arrow}><ChevronRight size={14} /></button>
+          <button type="button" onClick={() => setPage(totalPages)} disabled={safePage === totalPages} aria-label="Last page" className={arrow}><ChevronsRight size={14} /></button>
+        </nav>
+      )}
     </div>
   );
 }
@@ -921,7 +1014,8 @@ function DropdownFilter({ label, icon: Icon, value, options, open, onToggle, onC
 /* ═══════════════════════════════════════════════════════════════
    TASKS TAB
    ═══════════════════════════════════════════════════════════════ */
-function TasksTab({ tasks, viewMode, hasFilters, onClear, onView, onEdit, onDelete, onComplete, onReopen, onCreate }) {
+function TasksTab({ pageSize, tasks, resetKey, viewMode, hasFilters, onClear, onView, onEdit, onDelete, onComplete, onReopen, onCreate }) {
+  const { pageRows, barProps } = usePagination(tasks, pageSize, resetKey);
   if (tasks.length === 0) {
     return (
       <div className="card flex flex-col items-center gap-3 py-16 text-center">
@@ -953,12 +1047,13 @@ function TasksTab({ tasks, viewMode, hasFilters, onClear, onView, onEdit, onDele
   }
 
   const todayStr = today();
+  const Item = viewMode === 'grid' ? TaskCard : TaskRow;
 
-  if (viewMode === 'grid') {
-    return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {tasks.map((t) => (
-          <TaskCard
+  return (
+    <div className="space-y-4">
+      <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-2'}>
+        {pageRows.map((t) => (
+          <Item
             key={t.id}
             task={t}
             todayStr={todayStr}
@@ -970,23 +1065,7 @@ function TasksTab({ tasks, viewMode, hasFilters, onClear, onView, onEdit, onDele
           />
         ))}
       </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {tasks.map((t) => (
-        <TaskRow
-          key={t.id}
-          task={t}
-          todayStr={todayStr}
-          onView={() => onView(t)}
-          onEdit={() => onEdit(t)}
-          onDelete={() => onDelete(t)}
-          onComplete={() => onComplete(t)}
-          onReopen={() => onReopen(t)}
-        />
-      ))}
+      <PaginationBar label="tasks" {...barProps} />
     </div>
   );
 }
@@ -1227,9 +1306,12 @@ function TaskRow({ task: t, todayStr, onView, onEdit, onDelete, onComplete, onRe
 /* ═══════════════════════════════════════════════════════════════
    REMINDERS TAB
    ═══════════════════════════════════════════════════════════════ */
-function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReopen, onDelete }) {
+function RemindersTab({ pageSize, reminders, onCreate, onEdit, onView, onComplete, onReopen, onDelete }) {
   const upcoming = reminders.filter((r) => r.status === 'Upcoming');
   const completed = reminders.filter((r) => r.status === 'Completed');
+  const { pageRows, barProps } = usePagination([...upcoming, ...completed], pageSize);
+  const pageUpcoming = pageRows.filter((r) => r.status === 'Upcoming');
+  const pageCompleted = pageRows.filter((r) => r.status === 'Completed');
 
   if (reminders.length === 0) {
     return (
@@ -1253,7 +1335,7 @@ function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReope
 
   return (
     <div className="space-y-5">
-      {upcoming.length > 0 && (
+      {pageUpcoming.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="h-5 w-1 rounded-full bg-gradient-to-b from-brand-magenta to-brand-purple" />
@@ -1264,7 +1346,7 @@ function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReope
               </h3>
             </div>
           </div>
-          {upcoming.map((r) => (
+          {pageUpcoming.map((r) => (
             <ReminderRow
               key={r.id}
               reminder={r}
@@ -1277,7 +1359,7 @@ function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReope
         </div>
       )}
 
-      {completed.length > 0 && (
+      {pageCompleted.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="h-5 w-1 rounded-full bg-emerald-400" />
@@ -1288,7 +1370,7 @@ function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReope
               </h3>
             </div>
           </div>
-          {completed.map((r) => (
+          {pageCompleted.map((r) => (
             <ReminderRow
               key={r.id}
               reminder={r}
@@ -1301,6 +1383,7 @@ function RemindersTab({ reminders, onCreate, onEdit, onView, onComplete, onReope
           ))}
         </div>
       )}
+      <PaginationBar label="reminders" {...barProps} />
     </div>
   );
 }
@@ -1390,9 +1473,12 @@ function ReminderRow({ reminder: r, onView, onEdit, onComplete, onReopen, onDele
 /* ═══════════════════════════════════════════════════════════════
    NOTIFICATIONS TAB
    ═══════════════════════════════════════════════════════════════ */
-function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMarkRead, onMarkUnread, onMarkAllRead, onDelete, onClearAll }) {
+function NotificationsTab({ pageSize, notifications, unreadCount, onCreate, onView, onMarkRead, onMarkUnread, onMarkAllRead, onDelete, onClearAll }) {
   const unread = notifications.filter((n) => !n.read);
   const read = notifications.filter((n) => n.read);
+  const { pageRows, barProps } = usePagination([...unread, ...read], pageSize);
+  const pageUnread = pageRows.filter((n) => !n.read);
+  const pageRead = pageRows.filter((n) => n.read);
 
   if (notifications.length === 0) {
     return (
@@ -1439,7 +1525,7 @@ function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMark
         </div>
       </div>
 
-      {unread.length > 0 && (
+      {pageUnread.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="h-5 w-1 rounded-full bg-gradient-to-b from-brand-magenta to-brand-purple" />
@@ -1448,7 +1534,7 @@ function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMark
               <h3 className="font-display text-sm font-semibold text-brand-ink">{unread.length} new</h3>
             </div>
           </div>
-          {unread.map((n) => (
+          {pageUnread.map((n) => (
             <NotificationRow
               key={n.id}
               notification={n}
@@ -1460,7 +1546,7 @@ function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMark
         </div>
       )}
 
-      {read.length > 0 && (
+      {pageRead.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="h-5 w-1 rounded-full bg-slate-300" />
@@ -1469,7 +1555,7 @@ function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMark
               <h3 className="font-display text-sm font-semibold text-brand-ink">{read.length} archived</h3>
             </div>
           </div>
-          {read.map((n) => (
+          {pageRead.map((n) => (
             <NotificationRow
               key={n.id}
               notification={n}
@@ -1480,6 +1566,7 @@ function NotificationsTab({ notifications, unreadCount, onCreate, onView, onMark
           ))}
         </div>
       )}
+      <PaginationBar label="notifications" {...barProps} />
     </div>
   );
 }

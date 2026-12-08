@@ -118,6 +118,20 @@ const DEFAULT_PERMISSIONS = {
 
 const REPLY_WINDOW_MIN = 15;
 const REPLY_WINDOW_WARN_MIN = 10;
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+/* Page numbers with ellipsis, e.g. [1, '…', 4, 5, 6, '…', 12] */
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
+    out.push(p);
+  });
+  return out;
+}
 
 /* ================================================================
    HELPERS
@@ -402,6 +416,9 @@ export default function Communication() {
   const [showSnooze, setShowSnooze] = useState(null);
   const [toast, setToast] = useState(null);
   const [tick, setTick] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [rowsOpen, setRowsOpen] = useState(false);
 
   useEffect(() => {
     const i = setInterval(() => setTick((t) => t + 1), 30000);
@@ -496,6 +513,21 @@ export default function Communication() {
     const customerSet = new Set(filteredMessages.map((m) => m.customer));
     return allConversations.filter((c) => customerSet.has(c.customer));
   }, [allConversations, filteredMessages]);
+
+  /* ── PAGINATION ── */
+  const totalConvoPages = Math.max(1, Math.ceil(filteredConversations.length / pageSize));
+  const safeConvoPage = Math.min(page, totalConvoPages);
+  const convoStartIdx = (safeConvoPage - 1) * pageSize;
+  const convoEndIdx = Math.min(safeConvoPage * pageSize, filteredConversations.length);
+  const convoPageRows = filteredConversations.slice(convoStartIdx, convoStartIdx + pageSize);
+
+  const totalMsgPages = Math.max(1, Math.ceil(filteredMessages.length / pageSize));
+  const safeMsgPage = Math.min(page, totalMsgPages);
+  const msgStartIdx = (safeMsgPage - 1) * pageSize;
+  const msgEndIdx = Math.min(safeMsgPage * pageSize, filteredMessages.length);
+  const msgPageRows = filteredMessages.slice(msgStartIdx, msgStartIdx + pageSize);
+
+  useEffect(() => { setPage(1); }, [activeTab, searchQuery, quickFilter, advancedFilters, pageSize]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -812,6 +844,20 @@ export default function Communication() {
             )}
           </button>
 
+          <div className="relative inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-3 py-2.5 text-sm font-medium text-brand-ink hover:bg-brand-lilac/40">
+            <ListFilter size={14} className="text-brand-magenta" />
+            <span className="text-brand-ink/60">Rows:</span>
+            <select
+              value={String(pageSize)}
+              onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+              className="bg-transparent font-semibold text-brand-magenta outline-none"
+            >
+              {PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={String(n)}>{n}</option>
+              ))}
+            </select>
+          </div>
+
           <span className="inline-flex items-center gap-2 rounded-full border border-brand-lilac bg-white px-4 py-2.5 text-sm font-semibold text-brand-ink">
             <ListFilter size={14} className="text-brand-magenta" />
             {viewMode === 'conversations' ? 'Conversations:' : 'Messages:'}
@@ -835,33 +881,181 @@ export default function Communication() {
           filteredConversations.length === 0 ? (
             <EmptyState tab={activeTab} />
           ) : (
-            <div className="space-y-2">
-              {filteredConversations.map((conv) => (
-                <ConversationRow
-                  key={conv.customer}
-                  conversation={conv}
-                  onView={() => setSelectedConversation(conv)}
-                  onQuickAction={(m) => setShowQuickAction(m)}
-                  onReplyFU={() => setShowReplyFollowUp(conv.lastMessage)}
-                  onSnooze={() => setShowSnooze(conv.lastMessage)}
-                />
-              ))}
-            </div>
+            <>
+              <div className="space-y-2">
+                {convoPageRows.map((conv) => (
+                  <ConversationRow
+                    key={conv.customer}
+                    conversation={conv}
+                    onView={() => setSelectedConversation(conv)}
+                    onQuickAction={(m) => setShowQuickAction(m)}
+                    onReplyFU={() => setShowReplyFollowUp(conv.lastMessage)}
+                    onSnooze={() => setShowSnooze(conv.lastMessage)}
+                  />
+                ))}
+              </div>
+
+              {/* PAGINATION FOOTER (Conversations) */}
+              {filteredConversations.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+                  <p className="text-xs text-brand-ink/60">
+                    Showing <span className="font-bold text-brand-ink">{convoStartIdx + 1}–{convoEndIdx}</span> of{' '}
+                    <span className="font-bold text-brand-magenta">{filteredConversations.length}</span> conversations
+                  </p>
+
+                  {totalConvoPages > 1 && (
+                    <nav aria-label="Pagination" className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPage(1)}
+                        disabled={safeConvoPage === 1}
+                        aria-label="First page"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronsLeft size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPage(Math.max(1, safeConvoPage - 1))}
+                        disabled={safeConvoPage === 1}
+                        aria-label="Previous page"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+
+                      {getPageNumbers(safeConvoPage, totalConvoPages).map((p, i) =>
+                        p === '…' ? (
+                          <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                        ) : (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setPage(p)}
+                            aria-current={p === safeConvoPage ? 'page' : undefined}
+                            className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                              p === safeConvoPage
+                                ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                                : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setPage(Math.min(totalConvoPages, safeConvoPage + 1))}
+                        disabled={safeConvoPage === totalConvoPages}
+                        aria-label="Next page"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPage(totalConvoPages)}
+                        disabled={safeConvoPage === totalConvoPages}
+                        aria-label="Last page"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronsRight size={14} />
+                      </button>
+                    </nav>
+                  )}
+                </div>
+              )}
+            </>
           )
         ) : filteredMessages.length === 0 ? (
           <EmptyState tab={activeTab} />
         ) : (
-          <div className="space-y-2">
-            {filteredMessages.map((m) => (
-              <MessageRow
-                key={m.id}
-                message={m}
-                onView={() => { setSelectedMessage(m); handleMarkRead(m); }}
-                onQuickAction={() => setShowQuickAction(m)}
-                onRetry={() => setShowRetry(m)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="space-y-2">
+              {msgPageRows.map((m) => (
+                <MessageRow
+                  key={m.id}
+                  message={m}
+                  onView={() => { setSelectedMessage(m); handleMarkRead(m); }}
+                  onQuickAction={() => setShowQuickAction(m)}
+                  onRetry={() => setShowRetry(m)}
+                />
+              ))}
+            </div>
+
+            {/* PAGINATION FOOTER (Messages) */}
+            {filteredMessages.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-lilac bg-white px-4 py-3 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.15)] mt-4">
+                <p className="text-xs text-brand-ink/60">
+                  Showing <span className="font-bold text-brand-ink">{msgStartIdx + 1}–{msgEndIdx}</span> of{' '}
+                  <span className="font-bold text-brand-magenta">{filteredMessages.length}</span> messages
+                </p>
+
+                {totalMsgPages > 1 && (
+                  <nav aria-label="Pagination" className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPage(1)}
+                      disabled={safeMsgPage === 1}
+                      aria-label="First page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronsLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.max(1, safeMsgPage - 1))}
+                      disabled={safeMsgPage === 1}
+                      aria-label="Previous page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+
+                    {getPageNumbers(safeMsgPage, totalMsgPages).map((p, i) =>
+                      p === '…' ? (
+                        <span key={`dots-${i}`} className="px-1.5 text-xs font-bold text-brand-ink/40">…</span>
+                      ) : (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setPage(p)}
+                          aria-current={p === safeMsgPage ? 'page' : undefined}
+                          className={`h-8 min-w-[32px] rounded-lg px-2 text-xs font-bold transition-all ${
+                            p === safeMsgPage
+                              ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)]'
+                              : 'border border-brand-lilac bg-white text-brand-ink/70 hover:border-brand-magenta/40 hover:text-brand-magenta'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setPage(Math.min(totalMsgPages, safeMsgPage + 1))}
+                      disabled={safeMsgPage === totalMsgPages}
+                      aria-label="Next page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage(totalMsgPages)}
+                      disabled={safeMsgPage === totalMsgPages}
+                      aria-label="Last page"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand-lilac bg-white text-brand-ink/60 transition-all hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronsRight size={14} />
+                    </button>
+                  </nav>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         {/* ================= DRAWERS / MODALS ================= */}
