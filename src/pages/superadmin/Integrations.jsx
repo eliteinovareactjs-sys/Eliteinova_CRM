@@ -17,6 +17,10 @@ import { INTEGRATIONS as INITIAL_INTEGRATIONS } from '../../data/mockData';
    ============================================================ */
 const MOCK_KEY_PREFIX = 'demo_';
 
+const PAGE_SIZE = 3;              // integrations per page (grid)
+const WEBHOOK_PAGE_SIZE = 1;      // webhooks per page
+const API_KEY_PAGE_SIZE = 1;      // API keys per page
+
 const CATEGORY_TABS = [
   { key: 'all', label: 'All', icon: Plug },
   { key: 'Telephony', label: 'Telephony', icon: Phone },
@@ -63,6 +67,11 @@ export default function Integrations() {
   /* ========== FILTERS ========== */
   const [tab, setTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  /* ========== PAGINATION ========== */
+  const [integrationsPage, setIntegrationsPage] = useState(1);
+  const [webhooksPage, setWebhooksPage] = useState(1);
+  const [apiKeysPage, setApiKeysPage] = useState(1);
 
   /* ========== UI STATE ========== */
   const [menuOpenId, setMenuOpenId] = useState(null);
@@ -116,6 +125,37 @@ export default function Integrations() {
     }
     return rows;
   }, [integrations, tab, searchQuery]);
+
+  /* ========== PAGINATION SLICES ========== */
+  const integrationsTotalPages = Math.max(1, Math.ceil(filteredIntegrations.length / PAGE_SIZE));
+  const safeIntegrationsPage = Math.min(integrationsPage, integrationsTotalPages);
+  const pagedIntegrations = useMemo(
+    () => filteredIntegrations.slice(
+      (safeIntegrationsPage - 1) * PAGE_SIZE,
+      safeIntegrationsPage * PAGE_SIZE
+    ),
+    [filteredIntegrations, safeIntegrationsPage]
+  );
+
+  const webhooksTotalPages = Math.max(1, Math.ceil(webhooks.length / WEBHOOK_PAGE_SIZE));
+  const safeWebhooksPage = Math.min(webhooksPage, webhooksTotalPages);
+  const pagedWebhooks = useMemo(
+    () => webhooks.slice(
+      (safeWebhooksPage - 1) * WEBHOOK_PAGE_SIZE,
+      safeWebhooksPage * WEBHOOK_PAGE_SIZE
+    ),
+    [webhooks, safeWebhooksPage]
+  );
+
+  const apiKeysTotalPages = Math.max(1, Math.ceil(apiKeys.length / API_KEY_PAGE_SIZE));
+  const safeApiKeysPage = Math.min(apiKeysPage, apiKeysTotalPages);
+  const pagedApiKeys = useMemo(
+    () => apiKeys.slice(
+      (safeApiKeysPage - 1) * API_KEY_PAGE_SIZE,
+      safeApiKeysPage * API_KEY_PAGE_SIZE
+    ),
+    [apiKeys, safeApiKeysPage]
+  );
 
   /* ========== SUMMARY ========== */
   const summary = useMemo(() => {
@@ -182,6 +222,7 @@ export default function Integrations() {
       configured: !!data.apiKey,
     };
     setIntegrations((prev) => [newInt, ...prev]);
+    setIntegrationsPage(1);
     setShowAddModal(false);
     showToast(`Integration "${data.name}" added`);
   };
@@ -208,6 +249,7 @@ export default function Integrations() {
         lastTriggered: 'Never',
       };
       setWebhooks((prev) => [newW, ...prev]);
+      setWebhooksPage(1);
       showToast('Webhook created');
     }
     setShowWebhookModal(false);
@@ -243,6 +285,7 @@ export default function Integrations() {
       lastUsed: 'Never',
     };
     setApiKeys((prev) => [newK, ...prev]);
+    setApiKeysPage(1);
     setShowApiKeyModal(false);
     showToast('API key generated');
   };
@@ -361,7 +404,12 @@ export default function Integrations() {
           return (
             <button
               key={key}
-              onClick={() => setTab(key)}
+              onClick={() => {
+                setTab(key);
+                setIntegrationsPage(1);
+                setWebhooksPage(1);
+                setApiKeysPage(1);
+              }}
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
                 active
                   ? 'border-brand-purple bg-brand-lilac/40 text-brand-purple shadow-sm'
@@ -382,7 +430,10 @@ export default function Integrations() {
             />
             <input
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setIntegrationsPage(1);
+              }}
               placeholder="Search..."
               className="w-48 rounded-xl border border-brand-lilac bg-white py-2 pl-9 pr-8 text-xs outline-none focus:border-brand-purple focus:ring-2 focus:ring-brand-purple/15"
             />
@@ -400,46 +451,78 @@ export default function Integrations() {
 
       {/* ================= TAB CONTENT ================= */}
       {tab === 'Webhooks' ? (
-        <WebhooksTab
-          webhooks={webhooks}
-          onAdd={() => {
-            setEditingWebhook(null);
-            setShowWebhookModal(true);
-          }}
-          onEdit={(w) => {
-            setEditingWebhook(w);
-            setShowWebhookModal(true);
-          }}
-          onToggle={handleToggleWebhook}
-          onDelete={handleDeleteWebhook}
-          onCopy={handleCopy}
-          copiedId={copiedId}
-        />
+        <>
+          <WebhooksTab
+            webhooks={pagedWebhooks}
+            totalWebhooks={webhooks.length}
+            onAdd={() => {
+              setEditingWebhook(null);
+              setShowWebhookModal(true);
+            }}
+            onEdit={(w) => {
+              setEditingWebhook(w);
+              setShowWebhookModal(true);
+            }}
+            onToggle={handleToggleWebhook}
+            onDelete={handleDeleteWebhook}
+            onCopy={handleCopy}
+            copiedId={copiedId}
+          />
+          <Pagination
+            page={safeWebhooksPage}
+            totalPages={webhooksTotalPages}
+            totalItems={webhooks.length}
+            pageSize={WEBHOOK_PAGE_SIZE}
+            onChange={setWebhooksPage}
+            itemLabel="webhooks"
+          />
+        </>
       ) : tab === 'ApiKeys' ? (
-        <ApiKeysTab
-          apiKeys={apiKeys}
-          onAdd={() => setShowApiKeyModal(true)}
-          onRevoke={handleRevokeKey}
-          onDelete={handleDeleteKey}
-          onCopy={handleCopy}
-          copiedId={copiedId}
-          revealedKey={revealedKey}
-          setRevealedKey={setRevealedKey}
-        />
+        <>
+          <ApiKeysTab
+            apiKeys={pagedApiKeys}
+            totalApiKeys={apiKeys.length}
+            onAdd={() => setShowApiKeyModal(true)}
+            onRevoke={handleRevokeKey}
+            onDelete={handleDeleteKey}
+            onCopy={handleCopy}
+            copiedId={copiedId}
+            revealedKey={revealedKey}
+            setRevealedKey={setRevealedKey}
+          />
+          <Pagination
+            page={safeApiKeysPage}
+            totalPages={apiKeysTotalPages}
+            totalItems={apiKeys.length}
+            pageSize={API_KEY_PAGE_SIZE}
+            onChange={setApiKeysPage}
+            itemLabel="API keys"
+          />
+        </>
       ) : (
-        <IntegrationsGrid
-          integrations={filteredIntegrations}
-          categoryIcon={categoryIcon}
-          onConnect={handleConnect}
-          onDisconnect={handleDisconnect}
-          onConfigure={setConfiguring}
-          onDelete={(i) => setConfirmDelete(i)}
-          menuOpenId={menuOpenId}
-          setMenuOpenId={setMenuOpenId}
-          onCopy={handleCopy}
-          copiedId={copiedId}
-          searchQuery={searchQuery}
-        />
+        <>
+          <IntegrationsGrid
+            integrations={pagedIntegrations}
+            categoryIcon={categoryIcon}
+            onConnect={handleConnect}
+            onDisconnect={handleDisconnect}
+            onConfigure={setConfiguring}
+            onDelete={(i) => setConfirmDelete(i)}
+            menuOpenId={menuOpenId}
+            setMenuOpenId={setMenuOpenId}
+            onCopy={handleCopy}
+            copiedId={copiedId}
+            searchQuery={searchQuery}
+          />
+          <Pagination
+            page={safeIntegrationsPage}
+            totalPages={integrationsTotalPages}
+            totalItems={filteredIntegrations.length}
+            pageSize={PAGE_SIZE}
+            onChange={setIntegrationsPage}
+            itemLabel="integrations"
+          />
+        </>
       )}
 
       {/* ================= MODALS ================= */}
@@ -488,6 +571,69 @@ export default function Integrations() {
       )}
 
       {toast && <Toast message={toast.msg} type={toast.type} />}
+    </div>
+  );
+}
+
+/* ================= PAGINATION ================= */
+function Pagination({ page, totalPages, totalItems, pageSize, onChange, itemLabel = 'items' }) {
+  if (totalPages <= 1) return null;
+
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, totalItems);
+
+  const pages = [];
+  const windowSize = 2;
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= windowSize) {
+      pages.push(p);
+    } else if (pages[pages.length - 1] !== '…') {
+      pages.push('…');
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-lilac bg-white px-4 py-3">
+      <p className="text-xs font-medium text-brand-ink/50">
+        Showing <span className="font-semibold text-brand-ink">{start}–{end}</span> of{' '}
+        <span className="font-semibold text-brand-ink">{totalItems}</span> {itemLabel}
+      </p>
+
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => onChange(page - 1)}
+          disabled={page === 1}
+          className="rounded-lg border border-brand-lilac bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:text-brand-purple disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Prev
+        </button>
+
+        {pages.map((p, idx) =>
+          p === '…' ? (
+            <span key={`gap-${idx}`} className="px-1 text-xs text-brand-ink/40">…</span>
+          ) : (
+            <button
+              key={p}
+              onClick={() => onChange(p)}
+              className={`min-w-[32px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                p === page
+                  ? 'border-transparent bg-gradient-to-r from-brand-purple to-brand-magenta text-white shadow-card'
+                  : 'border-brand-lilac bg-white text-brand-ink hover:border-brand-purple/40 hover:text-brand-purple'
+              }`}
+            >
+              {p}
+            </button>
+          )
+        )}
+
+        <button
+          onClick={() => onChange(page + 1)}
+          disabled={page === totalPages}
+          className="rounded-lg border border-brand-lilac bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition-all hover:border-brand-purple/40 hover:text-brand-purple disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }
@@ -692,7 +838,7 @@ function IntegrationsGrid({
 }
 
 /* ================= WEBHOOKS TAB ================= */
-function WebhooksTab({ webhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copiedId }) {
+function WebhooksTab({ webhooks, totalWebhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copiedId }) {
   return (
     <div className="space-y-4">
       <div className="card !p-4">
@@ -700,6 +846,9 @@ function WebhooksTab({ webhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copi
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-brand-ink">
             <Link2 size={14} className="text-brand-purple" />
             Webhooks
+            <span className="ml-1 rounded-full bg-brand-lilac px-2 py-0.5 text-[10px] font-bold text-brand-purple">
+              {totalWebhooks}
+            </span>
           </h3>
           <button
             onClick={onAdd}
@@ -792,7 +941,7 @@ function WebhooksTab({ webhooks, onAdd, onEdit, onToggle, onDelete, onCopy, copi
 }
 
 /* ================= API KEYS TAB ================= */
-function ApiKeysTab({ apiKeys, onAdd, onRevoke, onDelete, onCopy, copiedId, revealedKey, setRevealedKey }) {
+function ApiKeysTab({ apiKeys, totalApiKeys, onAdd, onRevoke, onDelete, onCopy, copiedId, revealedKey, setRevealedKey }) {
   return (
     <div className="space-y-4">
       <div className="card !p-4">
@@ -800,6 +949,9 @@ function ApiKeysTab({ apiKeys, onAdd, onRevoke, onDelete, onCopy, copiedId, reve
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold text-brand-ink">
             <Key size={14} className="text-brand-purple" />
             API Keys
+            <span className="ml-1 rounded-full bg-brand-lilac px-2 py-0.5 text-[10px] font-bold text-brand-purple">
+              {totalApiKeys}
+            </span>
           </h3>
           <button
             onClick={onAdd}
