@@ -6,7 +6,7 @@ import {
   Mail, Filter, CheckCircle2, AlertCircle, Building2, Users, Eye, Grid3x3, List, Clock,
   Calendar, Activity, Pencil, Mic, MicOff, Volume2, VolumeX, PauseCircle, PlayCircle,
   Grid3x3 as DialIcon, Delete as BackspaceIcon, ThumbsUp, ThumbsDown, Info,
-  MoreHorizontal, History, ListChecks, Headphones, MessageSquare, Tag, Zap,
+  MoreHorizontal, History, ListChecks, MessageSquare, Tag, Zap,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -171,11 +171,13 @@ function useLockBodyScroll() {
 }
 
 function useEscape(handler) {
+  const ref = useRef(handler);
+  ref.current = handler;
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') handler(); };
+    const onKey = (e) => { if (e.key === 'Escape') ref.current(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handler]);
+  }, []);
 }
 
 function getPageNumbers(current, total) {
@@ -228,9 +230,20 @@ export default function LMCalling({ view: initialView = 'all' }) {
     setPage(1);
     setDialCtx(null);
     setCampaign(null);
+    setViewingId(null);
+    setDispositionCall(null);
+    setShowDialPad(false);
+    setShowCampaign(false);
+    setSearch('');
+    setStatusFilter('all');
+    setSourceFilter('all');
+    setCallFilter('all');
+    setAgentFilter('all');
+    setDispositionFilter('all');
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
+  useEffect(() => { setSortBy('newest'); }, [isCallView]);
   useEffect(() => { setPage(1); },
     [activeView, search, statusFilter, sourceFilter, callFilter, agentFilter, dispositionFilter, sortBy, pageSize]);
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
@@ -1066,7 +1079,6 @@ function CallRow({ call: c, lead, onCall, onDisposition, onView }) {
    ═══════════════════════════════════════════════════════════════ */
 function CallModal({ target, direction, queueInfo, onEnd, onSaveDisposition, onClose }) {
   useLockBodyScroll();
-  useEscape(onClose);
 
   const [stage, setStage] = useState(direction === 'inbound' ? 'incoming' : 'ringing');
   const [seconds, setSeconds] = useState(0);
@@ -1076,6 +1088,15 @@ function CallModal({ target, direction, queueInfo, onEnd, onSaveDisposition, onC
   const [callId, setCallId] = useState(null);
   const [outcome, setOutcome] = useState('connected');
   const [talkNotes, setTalkNotes] = useState('');
+
+  /* Closing mid-call still logs the call so nothing is lost */
+  const handleClose = () => {
+    if (stage === 'connected') onEnd({ status: 'connected', duration: seconds });
+    else if (stage === 'ringing') onEnd({ status: 'no-answer', duration: 0 });
+    else if (stage === 'incoming') onEnd({ status: 'missed', duration: 0 });
+    onClose();
+  };
+  useEscape(handleClose);
 
   useEffect(() => {
     if (stage !== 'ringing') return undefined;
@@ -1120,7 +1141,7 @@ function CallModal({ target, direction, queueInfo, onEnd, onSaveDisposition, onC
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Live call">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl bg-white shadow-panel">
         <div className={`relative bg-gradient-to-br px-6 pb-7 pt-7 text-center text-white ${headerTone}`}>
-          <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 rounded-lg p-1.5 text-white/70 hover:bg-white/20">
+          <button type="button" onClick={handleClose} aria-label="Close" className="absolute right-4 top-4 rounded-lg p-1.5 text-white/70 hover:bg-white/20">
             <X size={18} />
           </button>
 
@@ -1199,7 +1220,7 @@ function CallModal({ target, direction, queueInfo, onEnd, onSaveDisposition, onC
           )}
 
           {(stage === 'ringing' || stage === 'connected' || stage === 'incoming') && target.phone && (
-            <a href={`tel:${target.phone}`} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand-lilac bg-white py-2.5 text-xs font-semibold text-brand-ink hover:bg-brand-lilac/40">
+            <a href={`tel:${String(target.phone).replace(/[^\d+]/g, '')}`} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand-lilac bg-white py-2.5 text-xs font-semibold text-brand-ink hover:bg-brand-lilac/40">
               <PhoneOutgoing size={14} /> Open in Phone App
             </a>
           )}
@@ -1238,6 +1259,7 @@ function DispositionForm({ defaultDisposition = '', initialNotes = '', submitLab
   const submit = (next) => {
     if (!disp) return setError('Choose a disposition');
     if (meta?.needsCallback && !callbackAt) return setError('Pick a callback date and time');
+    if (meta?.needsCallback && new Date(callbackAt).getTime() <= Date.now()) return setError('Callback must be in the future');
     onSave(
       {
         disposition: disp,
@@ -1594,7 +1616,13 @@ function LeadDrawer({ lead: l, timeline, onClose, onCall, onDisposition }) {
   const talk = connected.reduce((s, c) => s + c.duration, 0);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Lead activity" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Lead activity"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
           <div className="flex min-w-0 items-center gap-3">

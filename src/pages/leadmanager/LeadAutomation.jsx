@@ -4,8 +4,8 @@ import {
   Workflow, Zap, Play, Settings2, X, CheckCircle2, AlertCircle, Building2, History,
   UserPlus, UserCheck, Copy, Globe, Flag, Bell, PhoneMissed, PhoneCall, CalendarClock,
   ArrowUpRight, BadgeCheck, CalendarCheck, Users, BarChart3, Clock, Activity, Search,
-  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ArrowRight, Filter, Power,
-  Layers, Timer, Sparkles, ListChecks, RotateCcw,
+  ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter, Power,
+  Timer, RotateCcw,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -73,9 +73,13 @@ const WORKFLOW_DEFS = [
       create: 'Lead created from website form',
       duplicate: 'No duplicate found',
       source: 'Source set to Website · Google Ads',
-      priority: 'Priority set to Medium',
+      priority: (c) => `Priority set to ${c.defaultPriority.charAt(0).toUpperCase()}${c.defaultPriority.slice(1)}`,
       notify: 'Admin notified',
-      agent: 'Assigned to next available agent',
+      agent: (c) => ({
+        'round-robin': 'Assigned by round-robin',
+        workload: 'Assigned to agent with lightest workload',
+        source: 'Assigned by source-based rules',
+      }[c.assignMethod] || 'Assigned to next available agent'),
     },
   },
   {
@@ -99,7 +103,7 @@ const WORKFLOW_DEFS = [
     defaults: { callbackDelay: 30, callbackPriority: 'high', notify: 'in-app-sms', fallbackAdmin: true },
     sampleDetails: {
       identify: 'Caller matched to an existing lead',
-      callback: 'Callback due in 30 min',
+      callback: (c) => `Callback due in ${c.callbackDelay} min (${c.callbackPriority} priority)`,
       notify: 'Assigned agent notified',
     },
   },
@@ -123,9 +127,9 @@ const WORKFLOW_DEFS = [
     ],
     defaults: { remindBefore: 15, notify: 'in-app', escalateAfter: 4, escalateTo: 'team-lead' },
     sampleDetails: {
-      notify: 'Agent reminded 15 min before due',
+      notify: (c) => (c.remindBefore > 0 ? `Agent reminded ${c.remindBefore} min before due` : 'Agent reminded at due time'),
       today: "Added to Today's Follow-ups",
-      escalate: 'Escalated to Team Lead (overdue 4 hrs)',
+      escalate: (c) => `Escalated to ${c.escalateTo === 'admin' ? 'Admin' : 'Team Lead'} (overdue ${c.escalateAfter} hrs)`,
     },
   },
   {
@@ -150,8 +154,14 @@ const WORKFLOW_DEFS = [
     sampleDetails: {
       status: 'Status updated to Won',
       date: 'Conversion date recorded',
-      customer: 'Customer record created',
-      reports: 'Campaign & conversion reports updated',
+      customer: (c) => (c.customerRule === 'never'
+        ? 'Skipped — customer creation set to Never'
+        : c.customerRule === 'if-missing'
+          ? 'Customer record created (none existed)'
+          : 'Customer record created'),
+      reports: (c) => (c.attribution
+        ? 'Campaign & conversion reports updated (credited to campaign)'
+        : 'Conversion reports updated'),
     },
   },
 ];
@@ -185,6 +195,12 @@ const timeAgo = (d) => {
   if (hrs < 24) return `${hrs} hr${hrs === 1 ? '' : 's'} ago`;
   const days = Math.round(hrs / 24);
   return `${days} day${days === 1 ? '' : 's'} ago`;
+};
+
+const clampNum = (v, f) => {
+  const n = Number(v);
+  if (v === '' || Number.isNaN(n)) return f.min;
+  return Math.max(f.min, Math.min(f.max, Math.round(n)));
 };
 
 const buildInitialWorkflows = () =>
@@ -279,6 +295,9 @@ export default function LeadAutomation() {
     setWorkflows(buildInitialWorkflows());
     setLogs([]);
     setConfiguringId(null);
+    setLogSearch('');
+    setLogWorkflow('all');
+    setLogStatus('all');
     setLogPage(1);
   }, [activeWebsiteId]);
 
@@ -361,19 +380,23 @@ export default function LeadAutomation() {
     }
     const now = new Date().toISOString();
     const leadName = SAMPLE_LEADS[Math.floor(Math.random() * SAMPLE_LEADS.length)];
-    const steps = def.steps.map((s) => ({
-      id: s.id,
-      label: s.label,
-      done: !!w.stepsOn[s.id],
-      detail: w.stepsOn[s.id] ? def.sampleDetails[s.id] : 'Step turned off',
-    }));
+    const steps = def.steps.map((s) => {
+      const on = !!w.stepsOn[s.id];
+      const sample = def.sampleDetails[s.id];
+      return {
+        id: s.id,
+        label: s.label,
+        done: on,
+        detail: on ? (typeof sample === 'function' ? sample(w.config) : sample) : 'Step turned off',
+      };
+    });
     const entry = {
       id: `RUN-${Date.now()}`,
       workflowId: id,
       workflowName: def.name,
       leadName,
       trigger: def.trigger,
-      status: 'Success',
+      status: steps.every((s) => s.done) ? 'Success' : 'Partial',
       mode: 'Test run',
       at: now,
       steps,
@@ -760,7 +783,11 @@ function ConfigModal({ def, state, onClose, onSave }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(stepsOn, config);
+    const clean = { ...config };
+    def.fields.forEach((f) => {
+      if (f.type === 'number') clean[f.key] = clampNum(clean[f.key], f);
+    });
+    onSave(stepsOn, clean);
   };
 
   return (
@@ -834,10 +861,8 @@ function ConfigModal({ def, state, onClose, onSave }) {
                           min={f.min}
                           max={f.max}
                           value={config[f.key]}
-                          onChange={(e) => {
-                            const n = Number(e.target.value);
-                            setField(f.key, Number.isNaN(n) ? f.min : Math.max(f.min, Math.min(f.max, n)));
-                          }}
+                          onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))}
+                          onBlur={() => setField(f.key, clampNum(config[f.key], f))}
                           className={`${inputCls} max-w-[120px]`}
                         />
                         <span className="text-xs font-semibold text-brand-ink/50">{f.suffix}</span>

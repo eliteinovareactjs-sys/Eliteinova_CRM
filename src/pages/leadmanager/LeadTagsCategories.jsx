@@ -2,10 +2,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Tags, Plus, Search, X, Pencil, Trash2, Check, AlertCircle,
-  CheckCircle2, Filter, Layers, Tag, Hash, Palette, Settings2,
-  ChevronDown, ChevronRight, Copy, Sparkles, TrendingUp, Users,
+  CheckCircle2, Layers, Tag, Hash, Palette, Settings2,
+  Copy, Sparkles, TrendingUp, Users,
   Building2, Star, Flame, Crown, Zap, Clock, Phone, Gift,
-  ArrowRightCircle, BarChart3, Eye, Inbox,
+  BarChart3,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -14,14 +14,14 @@ import { useAuth } from '../../context/AuthContext';
    CONSTANTS
    ═══════════════════════════════════════════════════════════════ */
 const TAG_COLORS = [
-  { key: 'rose',    label: 'Rose',    bg: 'bg-rose-100',    text: 'text-rose-700',    border: 'border-rose-300',    dot: 'bg-rose-500',    ring: 'ring-rose-200' },
-  { key: 'amber',   label: 'Amber',   bg: 'bg-amber-100',   text: 'text-amber-700',   border: 'border-amber-300',   dot: 'bg-amber-500',   ring: 'ring-amber-200' },
-  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-300', dot: 'bg-emerald-500', ring: 'ring-emerald-200' },
-  { key: 'violet',  label: 'Violet',  bg: 'bg-violet-100',  text: 'text-brand-purple', border: 'border-violet-300', dot: 'bg-violet-500',  ring: 'ring-violet-200' },
-  { key: 'sky',     label: 'Sky',     bg: 'bg-sky-100',     text: 'text-sky-700',     border: 'border-sky-300',     dot: 'bg-sky-500',     ring: 'ring-sky-200' },
-  { key: 'pink',    label: 'Pink',    bg: 'bg-pink-100',    text: 'text-brand-magenta', border: 'border-pink-300', dot: 'bg-pink-500',   ring: 'ring-pink-200' },
-  { key: 'slate',   label: 'Slate',   bg: 'bg-slate-100',   text: 'text-slate-700',   border: 'border-slate-300',   dot: 'bg-slate-500',   ring: 'ring-slate-200' },
-  { key: 'orange',  label: 'Orange',  bg: 'bg-orange-100',  text: 'text-orange-700',  border: 'border-orange-300',  dot: 'bg-orange-500',  ring: 'ring-orange-200' },
+  { key: 'rose',    label: 'Rose',    bg: 'bg-rose-100',    text: 'text-rose-700',    border: 'border-rose-300',    dot: 'bg-rose-500',    from: 'from-rose-500',    ring: 'ring-rose-200' },
+  { key: 'amber',   label: 'Amber',   bg: 'bg-amber-100',   text: 'text-amber-700',   border: 'border-amber-300',   dot: 'bg-amber-500',   from: 'from-amber-500',   ring: 'ring-amber-200' },
+  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-300', dot: 'bg-emerald-500', from: 'from-emerald-500', ring: 'ring-emerald-200' },
+  { key: 'violet',  label: 'Violet',  bg: 'bg-violet-100',  text: 'text-brand-purple', border: 'border-violet-300', dot: 'bg-violet-500',  from: 'from-violet-500',  ring: 'ring-violet-200' },
+  { key: 'sky',     label: 'Sky',     bg: 'bg-sky-100',     text: 'text-sky-700',     border: 'border-sky-300',     dot: 'bg-sky-500',     from: 'from-sky-500',     ring: 'ring-sky-200' },
+  { key: 'pink',    label: 'Pink',    bg: 'bg-pink-100',    text: 'text-brand-magenta', border: 'border-pink-300', dot: 'bg-pink-500',   from: 'from-pink-500',    ring: 'ring-pink-200' },
+  { key: 'slate',   label: 'Slate',   bg: 'bg-slate-100',   text: 'text-slate-700',   border: 'border-slate-300',   dot: 'bg-slate-500',   from: 'from-slate-500',   ring: 'ring-slate-200' },
+  { key: 'orange',  label: 'Orange',  bg: 'bg-orange-100',  text: 'text-orange-700',  border: 'border-orange-300',  dot: 'bg-orange-500',  from: 'from-orange-500',  ring: 'ring-orange-200' },
 ];
 
 const colorMeta = (key) => TAG_COLORS.find((c) => c.key === key) || TAG_COLORS[0];
@@ -73,7 +73,7 @@ function useLockBodyScroll() {
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════════ */
 export default function LeadTagsCategories() {
-  const { activeWebsite } = useAuth();
+  const { activeWebsite, activeWebsiteId } = useAuth();
 
   const [tags, setTags] = useState(SEED_TAGS);
   const [search, setSearch] = useState('');
@@ -87,6 +87,16 @@ export default function LeadTagsCategories() {
   const toastTimerRef = useRef(null);
 
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
+
+  /* Reset on project change */
+  useEffect(() => {
+    setTags(SEED_TAGS);
+    setSearch('');
+    setCategoryFilter('all');
+    setColorFilter('all');
+    setShowEditor(null);
+    setConfirmDelete(null);
+  }, [activeWebsiteId]);
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type });
@@ -146,9 +156,14 @@ export default function LeadTagsCategories() {
   };
 
   const duplicateTag = (tag) => {
-    const copy = { ...tag, id: `tag_${Date.now()}`, name: `${tag.name} (copy)`, count: 0 };
+    const taken = new Set(tags.map((t) => norm(t.name)));
+    const base = tag.name.slice(0, 30);
+    let name = `${base} (copy)`;
+    let n = 2;
+    while (taken.has(norm(name))) { name = `${base} (copy ${n})`; n += 1; }
+    const copy = { ...tag, id: `tag_${Date.now()}`, name, count: 0 };
     setTags((prev) => [...prev, copy]);
-    showToast(`Tag "${tag.name}" duplicated`);
+    showToast(`Tag "${tag.name}" duplicated as "${name}"`);
   };
 
   const clearFilters = () => { setSearch(''); setCategoryFilter('all'); setColorFilter('all'); };
@@ -272,8 +287,8 @@ export default function LeadTagsCategories() {
           {filtered.length === 0 ? (
             <EmptyState
               message={filtersActive ? 'No tags match your filters' : 'No tags yet'}
-              hint="Create a tag to start organizing your leads."
-              onCreate={() => setShowEditor('new')}
+              hint={filtersActive ? 'Try a different search or clear the filters.' : 'Create a tag to start organizing your leads.'}
+              onCreate={filtersActive ? undefined : () => setShowEditor('new')}
             />
           ) : (
             <div className="space-y-6">
@@ -351,7 +366,7 @@ function TagCard({ tag, onEdit, onDuplicate, onDelete }) {
 
   return (
     <div className="group relative flex flex-col rounded-2xl border-2 border-brand-lilac/80 bg-white p-4 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:border-brand-magenta/40 hover:shadow-[0_20px_45px_-15px_rgba(227,28,121,0.2)]">
-      <span className={`pointer-events-none absolute inset-x-0 top-0 h-1 origin-left scale-x-0 rounded-t-2xl bg-gradient-to-r ${c.dot} to-brand-purple/60 transition-transform duration-500 group-hover:scale-x-100`} />
+      <span className={`pointer-events-none absolute inset-x-0 top-0 h-1 origin-left scale-x-0 rounded-t-2xl bg-gradient-to-r ${c.from} to-brand-purple/60 transition-transform duration-500 group-hover:scale-x-100`} />
 
       <div className="flex items-start gap-3">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 ${c.border} ${c.bg} ${c.text} shadow-sm transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3`}>

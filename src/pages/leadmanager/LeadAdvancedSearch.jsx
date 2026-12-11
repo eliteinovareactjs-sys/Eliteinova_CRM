@@ -1,13 +1,13 @@
 // src/pages/leadmanager/LeadAdvancedSearch.jsx
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search, X, Filter, SlidersHorizontal, Save, Bookmark, BookmarkCheck,
+  Search, X, Filter, SlidersHorizontal, Save, Bookmark,
   Calendar, CalendarDays, Clock, Phone, Mail, User, Users, Globe, Layers,
-  Megaphone, Flag, Activity, Target, ChevronDown, ChevronRight, ChevronLeft,
-  ChevronsLeft, ChevronsRight, Trash2, Pencil, Eye, Copy, Check, Plus,
-  Building2, Briefcase, Star, Flame, Crown, Zap, Sparkles, TrendingUp,
+  Megaphone, Activity, Target, ChevronRight, ChevronLeft,
+  ChevronsLeft, ChevronsRight, Eye, Check,
+  Building2, Briefcase, Star, Flame,
   ArrowRightCircle, AlertCircle, CheckCircle2, Inbox, RotateCcw, Hash,
-  BadgeCheck, MessageSquare, UserCheck, UserPlus, Ban, MapPin, CircleDot,
+  MessageSquare, UserCheck, MapPin,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -96,6 +96,16 @@ const formatDate = (d) => {
     : new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/* yyyy-mm-dd from <input type="date"> → local day start / end */
+const dayStart = (v) => new Date(`${v}T00:00:00`).getTime();
+const dayEnd = (v) => new Date(`${v}T23:59:59.999`).getTime();
+const inRange = (t, from, to) => {
+  if (!from && !to) return true;
+  if (Number.isNaN(t)) return false;
+  if (from && t < dayStart(from)) return false;
+  if (to && t > dayEnd(to)) return false;
+  return true;
+};
 
 /* Lock background page scroll while a drawer is open */
 function useLockBodyScroll() {
@@ -198,6 +208,12 @@ export default function LeadAdvancedSearch() {
 
   useEffect(() => { setPage(1); }, [filters, sortBy, pageSize]);
 
+  useEffect(() => {
+    setFilters(emptyFilters());
+    setDraft(emptyFilters());
+    setViewingId(null);
+  }, [activeWebsiteId]);
+
   /* Filter options derived from data */
   const sources = useMemo(() => Array.from(new Set(allLeads.map(leadSource))).sort(), [allLeads]);
   const campaigns = useMemo(() => Array.from(new Set(allLeads.map(leadCampaign).filter(Boolean))).sort(), [allLeads]);
@@ -208,11 +224,12 @@ export default function LeadAdvancedSearch() {
   const matches = useCallback((l, f) => {
     const q = norm(f.search);
     if (q) {
-      const enabled = new Set(f.searchFields);
+      const enabled = new Set(f.searchFields.length > 0 ? f.searchFields : SEARCH_FIELDS.map((x) => x.key));
+      const qDigits = digitsOnly(q);
       const checks = [];
       if (enabled.has('id')) checks.push(norm(l.id).includes(q));
-      if (enabled.has('name')) checks.push(norm(leadName(l)).includes(q));
-      if (enabled.has('phone')) checks.push(digitsOnly(leadPhone(l)).includes(digitsOnly(q)));
+      if (enabled.has('name')) checks.push(norm(l.name).includes(q));
+      if (enabled.has('phone') && qDigits) checks.push(digitsOnly(leadPhone(l)).includes(qDigits));
       if (enabled.has('email')) checks.push(norm(leadEmail(l)).includes(q));
       if (enabled.has('agent')) checks.push(norm(l.assignedAgent).includes(q));
       if (enabled.has('source')) checks.push(norm(leadSource(l)).includes(q));
@@ -239,15 +256,9 @@ export default function LeadAdvancedSearch() {
       if (f.conversion === 'lost' && !lost) return false;
       if (f.conversion === 'pending' && (won || lost)) return false;
     }
-    const created = toTime(leadDate(l));
-    if (f.createdFrom && (!Number.isNaN(created) ? created : 0) < toTime(f.createdFrom)) return false;
-    if (f.createdTo && (!Number.isNaN(created) ? created : 0) > toTime(f.createdTo) + 86399999) return false;
-    const lc = toTime(lastContactDate(l));
-    if (f.lastContactFrom && (!Number.isNaN(lc) ? lc : 0) < toTime(f.lastContactFrom)) return false;
-    if (f.lastContactTo && (!Number.isNaN(lc) ? lc : 0) > toTime(f.lastContactTo) + 86399999) return false;
-    const fu = toTime(nextFollowUp(l));
-    if (f.followUpFrom && (!Number.isNaN(fu) ? fu : 0) < toTime(f.followUpFrom)) return false;
-    if (f.followUpTo && (!Number.isNaN(fu) ? fu : 0) > toTime(f.followUpTo) + 86399999) return false;
+    if (!inRange(toTime(leadDate(l)), f.createdFrom, f.createdTo)) return false;
+    if (!inRange(toTime(lastContactDate(l)), f.lastContactFrom, f.lastContactTo)) return false;
+    if (!inRange(toTime(nextFollowUp(l)), f.followUpFrom, f.followUpTo)) return false;
     if (f.tags.length > 0 && !f.tags.some((t) => l.tags.includes(t))) return false;
     return true;
   }, []);
@@ -287,7 +298,7 @@ export default function LeadAdvancedSearch() {
   }, [filtered]);
 
   /* Apply / reset */
-  const applyFilters = () => { setFilters(draft); };
+  const applyFilters = () => { setFilters((f) => ({ ...draft, search: f.search })); };
   const resetFilters = () => {
     const empty = emptyFilters();
     setDraft(empty); setFilters(empty); setPage(1);
@@ -335,25 +346,33 @@ export default function LeadAdvancedSearch() {
     showToast(`View "${v?.name}" deleted`, 'error');
   };
 
-  /* Active filter pills */
+  /* Active filter pills — clearing updates both applied filters and the draft form */
   const activePills = useMemo(() => {
+    const clearKey = (patch) => () => {
+      setFilters((x) => ({ ...x, ...patch }));
+      setDraft((x) => ({ ...x, ...patch }));
+    };
+    const clearTag = (t) => () => {
+      setFilters((x) => ({ ...x, tags: x.tags.filter((y) => y !== t) }));
+      setDraft((x) => ({ ...x, tags: x.tags.filter((y) => y !== t) }));
+    };
     const pills = [];
     const f = filters;
-    if (f.status !== 'all') pills.push({ key: 'status', label: `Status: ${f.status}`, clear: () => setFilters((x) => ({ ...x, status: 'all' })) });
-    if (f.stage !== 'all') pills.push({ key: 'stage', label: `Stage: ${f.stage}`, clear: () => setFilters((x) => ({ ...x, stage: 'all' })) });
-    if (f.priority !== 'all') pills.push({ key: 'priority', label: `Priority: ${f.priority}`, clear: () => setFilters((x) => ({ ...x, priority: 'all' })) });
-    if (f.source !== 'all') pills.push({ key: 'source', label: `Source: ${f.source}`, clear: () => setFilters((x) => ({ ...x, source: 'all' })) });
-    if (f.campaign !== 'all') pills.push({ key: 'campaign', label: `Campaign: ${f.campaign}`, clear: () => setFilters((x) => ({ ...x, campaign: 'all' })) });
-    if (f.agent !== 'all') pills.push({ key: 'agent', label: `Agent: ${f.agent}`, clear: () => setFilters((x) => ({ ...x, agent: 'all' })) });
-    if (f.team !== 'all') pills.push({ key: 'team', label: `Team: ${f.team}`, clear: () => setFilters((x) => ({ ...x, team: 'all' })) });
-    if (f.conversion !== 'all') pills.push({ key: 'conversion', label: `Conversion: ${f.conversion}`, clear: () => setFilters((x) => ({ ...x, conversion: 'all' })) });
-    if (f.createdFrom) pills.push({ key: 'createdFrom', label: `Created ≥ ${f.createdFrom}`, clear: () => setFilters((x) => ({ ...x, createdFrom: '' })) });
-    if (f.createdTo) pills.push({ key: 'createdTo', label: `Created ≤ ${f.createdTo}`, clear: () => setFilters((x) => ({ ...x, createdTo: '' })) });
-    if (f.lastContactFrom) pills.push({ key: 'lcFrom', label: `Contact ≥ ${f.lastContactFrom}`, clear: () => setFilters((x) => ({ ...x, lastContactFrom: '' })) });
-    if (f.lastContactTo) pills.push({ key: 'lcTo', label: `Contact ≤ ${f.lastContactTo}`, clear: () => setFilters((x) => ({ ...x, lastContactTo: '' })) });
-    if (f.followUpFrom) pills.push({ key: 'fuFrom', label: `Follow-up ≥ ${f.followUpFrom}`, clear: () => setFilters((x) => ({ ...x, followUpFrom: '' })) });
-    if (f.followUpTo) pills.push({ key: 'fuTo', label: `Follow-up ≤ ${f.followUpTo}`, clear: () => setFilters((x) => ({ ...x, followUpTo: '' })) });
-    f.tags.forEach((t) => pills.push({ key: `tag:${t}`, label: `Tag: ${t}`, clear: () => setFilters((x) => ({ ...x, tags: x.tags.filter((y) => y !== t) })) }));
+    if (f.status !== 'all') pills.push({ key: 'status', label: `Status: ${f.status}`, clear: clearKey({ status: 'all' }) });
+    if (f.stage !== 'all') pills.push({ key: 'stage', label: `Stage: ${f.stage}`, clear: clearKey({ stage: 'all' }) });
+    if (f.priority !== 'all') pills.push({ key: 'priority', label: `Priority: ${f.priority}`, clear: clearKey({ priority: 'all' }) });
+    if (f.source !== 'all') pills.push({ key: 'source', label: `Source: ${f.source}`, clear: clearKey({ source: 'all' }) });
+    if (f.campaign !== 'all') pills.push({ key: 'campaign', label: `Campaign: ${f.campaign}`, clear: clearKey({ campaign: 'all' }) });
+    if (f.agent !== 'all') pills.push({ key: 'agent', label: `Agent: ${f.agent}`, clear: clearKey({ agent: 'all' }) });
+    if (f.team !== 'all') pills.push({ key: 'team', label: `Team: ${f.team}`, clear: clearKey({ team: 'all' }) });
+    if (f.conversion !== 'all') pills.push({ key: 'conversion', label: `Conversion: ${f.conversion}`, clear: clearKey({ conversion: 'all' }) });
+    if (f.createdFrom) pills.push({ key: 'createdFrom', label: `Created ≥ ${f.createdFrom}`, clear: clearKey({ createdFrom: '' }) });
+    if (f.createdTo) pills.push({ key: 'createdTo', label: `Created ≤ ${f.createdTo}`, clear: clearKey({ createdTo: '' }) });
+    if (f.lastContactFrom) pills.push({ key: 'lcFrom', label: `Contact ≥ ${f.lastContactFrom}`, clear: clearKey({ lastContactFrom: '' }) });
+    if (f.lastContactTo) pills.push({ key: 'lcTo', label: `Contact ≤ ${f.lastContactTo}`, clear: clearKey({ lastContactTo: '' }) });
+    if (f.followUpFrom) pills.push({ key: 'fuFrom', label: `Follow-up ≥ ${f.followUpFrom}`, clear: clearKey({ followUpFrom: '' }) });
+    if (f.followUpTo) pills.push({ key: 'fuTo', label: `Follow-up ≤ ${f.followUpTo}`, clear: clearKey({ followUpTo: '' }) });
+    f.tags.forEach((t) => pills.push({ key: `tag:${t}`, label: `Tag: ${t}`, clear: clearTag(t) }));
     return pills;
   }, [filters]);
 
@@ -876,7 +895,7 @@ function SaveViewModal({ onClose, onSave, existingNames }) {
             <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">View Name *</span>
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); if (error) setError(''); }}
               placeholder="e.g. High Priority — Chennai"
               className={inputCls}
               autoFocus
@@ -915,7 +934,13 @@ function LeadPreviewDrawer({ lead: l, onClose }) {
   const ChIcon = SOURCE_ICONS[leadSource(l)] || Globe;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Lead preview" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Lead preview"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist/60 to-white px-6 py-4 backdrop-blur-sm">
           <div className="flex items-center gap-3">

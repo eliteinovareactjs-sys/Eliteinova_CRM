@@ -276,6 +276,14 @@ export default function LMAssignment({ view: initialView = 'all' }) {
     setConfirmUnassign(null);
     setAgentFilter('all');
     setTeamFilter('all');
+    setSearch('');
+    setSourceFilter('all');
+    setCategoryFilter('all');
+    setStatusFilter('all');
+    setBulkAgent('');
+    setHistorySearch('');
+    setHistoryAction('all');
+    setHistoryPage(1);
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
@@ -354,7 +362,7 @@ export default function LMAssignment({ view: initialView = 'all' }) {
 
   const viewCounts = {
     all: leads.length,
-    bulk: stats.unassigned,
+    bulk: leads.length,
     reassign: stats.assigned,
     unassigned: stats.unassigned,
     agent: agents.length,
@@ -1493,7 +1501,14 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
   useLockBodyScroll();
   useEscape(onClose);
 
-  const eligible = useMemo(() => agents.filter((a) => a.id !== excludeAgentId), [agents, excludeAgentId]);
+  const eligible = useMemo(() => {
+    const single = leads.length === 1 && isAssigned(leads[0]) ? leads[0] : null;
+    return agents.filter(
+      (a) =>
+        a.id !== excludeAgentId &&
+        !(single && (a.id === single.assignedAgentId || a.name === single.assignedAgent))
+    );
+  }, [agents, excludeAgentId, leads]);
   const teamOptions = useMemo(() => Array.from(new Set(eligible.map((a) => a.team))), [eligible]);
   const anyAssigned = leads.some(isAssigned);
   const actionOptions = anyAssigned ? ['Reassign', 'Transfer', 'Unassign'] : ['Assign'];
@@ -1508,7 +1523,11 @@ function AssignModal({ leads, agents, baseLoad, defaultAction, excludeAgentId, p
   const isUnassign = action === 'Unassign';
   const assignedCount = leads.filter(isAssigned).length;
   const selectedAgent = eligible.find((a) => a.id === agentId);
-  const incomingOpen = leads.filter(isOpen).length;
+  const incomingOpen = selectedAgent
+    ? leads.filter(
+        (l) => isOpen(l) && !(l.assignedAgentId === selectedAgent.id || l.assignedAgent === selectedAgent.name)
+      ).length
+    : 0;
   const projected = selectedAgent ? (baseLoad[selectedAgent.id] || 0) + incomingOpen : 0;
   const overCap = !isUnassign && targetType === 'agent' && selectedAgent && projected > selectedAgent.capacity;
   const verbMap = { Assign: 'assigned to', Reassign: 'reassigned to', Transfer: 'transferred to' };

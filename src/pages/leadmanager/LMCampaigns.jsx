@@ -28,7 +28,7 @@ const KNOWN_STAGES = [
 ];
 const INTERESTED_STAGES = ['interested', 'followup', 'qualified', 'conversion', 'customer'];
 const CONVERTED_STAGES = ['conversion', 'customer'];
-const CLOSED_STAGES = ['noanswer', 'busy', 'notinterested', 'invalid', 'lost', 'closed'];
+const CLOSED_STAGES = ['notinterested', 'invalid', 'lost', 'closed'];
 
 /* Campaign lead statuses → tabs */
 const CAMPAIGN_STATUSES = {
@@ -215,6 +215,10 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
     setViewingId(null);
     setEditingId(null);
     setCampaignFilter('all');
+    setSearch('');
+    setSourceFilter('all');
+    setAgentFilter('all');
+    setBulkAgent('');
     setPage(1);
   }, [activeWebsiteId]);
 
@@ -314,7 +318,9 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
     updateLead(lead.id, (l) => ({
       callsCompleted: l.callsCompleted + 1,
       connectedCalls: l.connectedCalls + (connected ? 1 : 0),
-      pipelineStage: connected && l.pipelineStage === 'new' ? 'contacted' : (!connected && l.pipelineStage === 'new' ? 'noanswer' : l.pipelineStage),
+      pipelineStage: connected
+        ? (['new', 'noanswer', 'busy'].includes(l.pipelineStage) ? 'contacted' : l.pipelineStage)
+        : (l.pipelineStage === 'new' ? 'noanswer' : l.pipelineStage),
     }));
     showToast(connected ? `Connected call logged for ${lead.name}` : `Unanswered call logged for ${lead.name}`, connected ? 'success' : 'error');
   };
@@ -371,7 +377,10 @@ export default function LMCampaigns({ view: initialView = 'all' }) {
   const editingLead = editingId ? leads.find((l) => l.id === editingId) : null;
 
   const handleSaveLead = (updates) => {
-    updateLead(editingId, updates);
+    updateLead(editingId, {
+      ...updates,
+      interestedFlag: INTERESTED_STAGES.includes(updates.pipelineStage),
+    });
     setEditingId(null);
     showToast(`${updates.name} updated successfully`);
   };
@@ -809,7 +818,13 @@ function LeadDetailDrawer({ lead: l, agents, onClose, onAgentChange, onLogCall, 
   ];
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Campaign lead details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Campaign lead details"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
           <div className="flex min-w-0 items-center gap-3">

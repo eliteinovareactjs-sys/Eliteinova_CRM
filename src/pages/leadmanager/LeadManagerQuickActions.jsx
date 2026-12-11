@@ -116,6 +116,11 @@ const isToday = (d) => {
 };
 
 const digitsOnly = (v) => String(v ?? '').replace(/\D/g, '');
+const telNumber = (v) => String(v ?? '').replace(/[^\d+]/g, '');
+const waNumber = (v) => {
+  const d = digitsOnly(v);
+  return d.length === 10 ? `91${d}` : d; // add India code for 10-digit numbers
+};
 const fill = (tpl, lead) => tpl.replace('{name}', String(lead?.name || 'there').split(' ')[0]);
 
 const toLocalDateInput = (d) => {
@@ -323,21 +328,21 @@ export default function LeadManagerQuickActions() {
           notes: p.note.trim() ? [{ text: `Call (${p.outcome}): ${p.note.trim()}`, by: actor, at: now }, ...(l.notes || [])] : l.notes,
         }));
         record('call', lead, `Call to ${leadPhone(lead)} · ${p.outcome}`);
-        openLink(`tel:${leadPhone(lead)}`);
+        openLink(`tel:${telNumber(leadPhone(lead))}`);
         showToast(`Calling ${lead.name}`);
         break;
       }
       case 'whatsapp': {
         patchLead(lead.id, { lastContactedAt: now });
         record('whatsapp', lead, p.message.trim() || 'Opened WhatsApp chat');
-        openLink(`https://wa.me/${digitsOnly(leadPhone(lead))}?text=${encodeURIComponent(p.message.trim())}`, true);
+        openLink(`https://wa.me/${waNumber(leadPhone(lead))}?text=${encodeURIComponent(p.message.trim())}`, true);
         showToast(`WhatsApp opened for ${lead.name}`);
         break;
       }
       case 'sms': {
         patchLead(lead.id, { lastContactedAt: now });
         record('sms', lead, p.message.trim());
-        openLink(`sms:${leadPhone(lead)}?body=${encodeURIComponent(p.message.trim())}`);
+        openLink(`sms:${telNumber(leadPhone(lead))}?body=${encodeURIComponent(p.message.trim())}`);
         showToast(`SMS ready for ${lead.name}`);
         break;
       }
@@ -366,7 +371,11 @@ export default function LeadManagerQuickActions() {
       }
       case 'status': {
         if (p.status === lead.status) return 'unchanged';
-        patchLead(lead.id, { status: p.status });
+        patchLead(lead.id, {
+          status: p.status,
+          ...(p.status === 'Won' ? { convertedAt: now } : {}),
+          ...(p.status === 'Lost' ? { closedAt: now } : {}),
+        });
         record('status', lead, `${lead.status} → ${p.status}`);
         showToast(`Status changed to ${p.status}`);
         break;
@@ -594,7 +603,7 @@ export default function LeadManagerQuickActions() {
         {activeAction && (
           <ActionModal
             actionKey={activeAction}
-            lead={selectedLead}
+            lead={ACTIONS[activeAction].needsLead ? selectedLead : null}
             agents={agents}
             onClose={() => setActiveAction(null)}
             onSubmit={(p) => handleSubmit(activeAction, selectedLead, p)}
@@ -749,7 +758,9 @@ function ActionModal({ actionKey, lead, agents, onClose, onSubmit }) {
     outcome: CALL_OUTCOMES[0],
     // messaging
     message: lead ? fill(MESSAGE_TEMPLATES[0], lead) : '',
-    subject: lead ? `Following up on your enquiry, ${String(lead.name || '').split(' ')[0]}` : '',
+    subject: lead
+      ? (lead.name ? `Following up on your enquiry, ${String(lead.name).split(' ')[0]}` : 'Following up on your enquiry')
+      : '',
     // follow-up
     date: toLocalDateInput(tomorrow), time: '10:00', type: FOLLOWUP_TYPES[0],
     // status

@@ -2,12 +2,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, ChevronLeft, ChevronRight, X, Calendar, CalendarDays, Clock,
-  Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, Users,
-  Zap, Eye, Pencil, Grid3x3, List, UserCheck, UserPlus, Briefcase,
-  Activity, MessageSquare, User, MapPin, Sparkles, Target, Copy, Ban,
-  ArrowRightCircle, Flag, Bell, BellRing, RotateCcw, CalendarClock,
-  Timer, AlarmClock, CalendarCheck, CalendarX, Megaphone, Globe, Layers,
-  ChevronsLeft, ChevronsRight, MessageCircle, Play,
+  Phone, Mail, CheckCircle2, AlertCircle, Building2, Users,
+  Eye, Pencil, Grid3x3, List, UserCheck, UserPlus, Briefcase,
+  Activity, MessageSquare, User, MapPin, Target, Ban,
+  Flag, Bell, RotateCcw, CalendarClock,
+  AlarmClock, CalendarCheck, CalendarX, Megaphone, Globe, Layers,
+  ChevronsLeft, ChevronsRight, MessageCircle,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -244,6 +244,14 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
     setFollowups(buildFollowUpsFromLeads((LEADS || []).filter((l) => l.websiteId === activeWebsiteId)));
     setSelected(new Set());
     setPage(1);
+    setSearch('');
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setAgentFilter('all');
+    setTypeFilter('all');
+    setBulkAgent('');
+    setViewingId(null);
+    setEditingFollowup(null);
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
@@ -288,7 +296,10 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
       if (s === 'upcoming') upcoming += 1;
       void t; void todayStart; void todayEnd;
     });
-    const highPriority = followups.filter((f) => f.priority === 'High' && computeStatus(f) !== 'completed').length;
+    const highPriority = followups.filter((f) => {
+      const s = computeStatus(f);
+      return f.priority === 'High' && s !== 'completed' && s !== 'cancelled';
+    }).length;
     return { todayCount, overdue, completed, upcoming, highPriority };
   }, [followups]);
 
@@ -300,7 +311,7 @@ export default function LMFollowUps({ view: initialView = 'all' }) {
     const rows = followups.filter((f) => {
       const status = computeStatus(f);
       if (activeView !== 'all' && activeView !== 'calendar' && status !== activeView) return false;
-      if (statusFilter !== 'all' && status !== statusFilter) return false;
+      if (statusFilter !== 'all' && status !== statusFilter && f.status !== statusFilter) return false;
       if (priorityFilter !== 'all' && f.priority !== priorityFilter) return false;
       if (agentFilter !== 'all' && (f.assignedAgent || 'Unassigned') !== agentFilter) return false;
       if (typeFilter !== 'all' && f.type !== typeFilter) return false;
@@ -1032,7 +1043,7 @@ function EditFollowupModal({ followup, agents, onClose, onSubmit }) {
     dueAt: toLocalInput(followup.dueAt) || toLocalInput(new Date().toISOString()),
     type: followup.type || 'Call',
     priority: followup.priority || 'Medium',
-    status: followup.status || 'pending',
+    status: ['pending', 'rescheduled', 'completed', 'cancelled'].includes(followup.status) ? followup.status : 'pending',
     reminder: followup.reminder || 'none',
     assignedAgent: isAssigned(followup.assignedAgent) ? followup.assignedAgent : '',
     notes: followup.notes || '',
@@ -1051,6 +1062,7 @@ function EditFollowupModal({ followup, agents, onClose, onSubmit }) {
     e.preventDefault();
     if (!form.leadName.trim()) return setError('Lead name is required');
     if (!form.dueAt) return setError('Follow-up date & time is required');
+    if (!followup.id && new Date(form.dueAt).getTime() <= Date.now()) return setError('New follow-ups must be scheduled in the future');
     setError('');
     onSubmit({
       leadName: form.leadName.trim(),
@@ -1138,7 +1150,9 @@ function EditFollowupModal({ followup, agents, onClose, onSubmit }) {
               <label className="block">
                 <span className={labelCls}>Status</span>
                 <select value={form.status} onChange={set('status')} className={inputCls}>
-                  {Object.entries(FOLLOWUP_STATUSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  {['pending', 'rescheduled', 'completed', 'cancelled'].map((k) => (
+                    <option key={k} value={k}>{FOLLOWUP_STATUSES[k].label}</option>
+                  ))}
                 </select>
               </label>
             </div>
@@ -1189,7 +1203,13 @@ function FollowupDetailDrawer({ followup: f, onClose, onEdit, onComplete, onResc
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Follow-up details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Follow-up details"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
           <div className="flex min-w-0 items-center gap-3">
@@ -1296,7 +1316,10 @@ function FollowupDetailDrawer({ followup: f, onClose, onEdit, onComplete, onResc
                 <button
                   type="button"
                   disabled={!rescheduleDate}
-                  onClick={() => onReschedule(new Date(rescheduleDate).toISOString())}
+                  onClick={() => {
+                    if (new Date(rescheduleDate).getTime() <= Date.now()) return;
+                    onReschedule(new Date(rescheduleDate).toISOString());
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <CalendarClock size={12} /> Reschedule

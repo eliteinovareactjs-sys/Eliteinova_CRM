@@ -147,7 +147,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
   const [bulkAgent, setBulkAgent] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [editingLead, setEditingLead] = useState(null);
-  const [viewingLead, setViewingLead] = useState(null);
+  const [viewingId, setViewingId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'grid'
   const [toast, setToast] = useState(null);
@@ -158,6 +158,14 @@ export default function LMLeads({ view: initialView = 'all' }) {
     setLeads((LEADS || []).filter((l) => l.websiteId === activeWebsiteId));
     setSelected(new Set());
     setPage(1);
+    setSearch('');
+    setSourceFilter('all');
+    setAgentFilter('all');
+    setBulkAgent('');
+    setShowAdd(false);
+    setEditingLead(null);
+    setViewingId(null);
+    setConfirmDelete(null);
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
@@ -219,7 +227,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
   }, []);
 
   const handleStatusChange = (lead, value) => {
-    if (lead.status === value) return;
+    if (statusMeta(lead.status).value === value) return;
     updateLead(lead.id, { status: value });
     showToast(`${lead.name} marked as ${statusMeta(value).label}`);
   };
@@ -271,7 +279,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
       notes: form.notes || '',
       createdAt: new Date().toISOString(),
     };
-    setLeads((prev) => [newLead, ...prev]);
+    setLeads((prev) => [...prev, newLead]);
     setShowAdd(false);
     showToast('Lead added successfully');
   };
@@ -284,6 +292,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
 
   const handleDeleteLead = (id) => {
     setLeads((prev) => prev.filter((l) => l.id !== id));
+    setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
     setConfirmDelete(null);
     showToast('Lead deleted', 'error');
   };
@@ -313,6 +322,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
   const clearFilters = () => {
     setSearch(''); setSourceFilter('all'); setAgentFilter('all');
   };
+  const viewingLead = viewingId ? leads.find((l) => l.id === viewingId) : null;
   const filtersActive = search || sourceFilter !== 'all' || agentFilter !== 'all';
 
   return (
@@ -339,6 +349,13 @@ export default function LMLeads({ view: initialView = 'all' }) {
                 <Building2 size={14} /> {activeWebsite.name}
               </div>
             )}
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-2 rounded-full border border-brand-lilac bg-white px-4 py-2 text-xs font-semibold text-brand-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-magenta/40 hover:text-brand-magenta"
+            >
+              <Download size={14} /> Export
+            </button>
             <button
               type="button"
               onClick={() => setShowAdd(true)}
@@ -502,7 +519,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
                 <LeadCard
                   key={l.id}
                   lead={l}
-                  onView={() => setViewingLead(l)}
+                  onView={() => setViewingId(l.id)}
                   onEdit={() => setEditingLead(l)}
                   onDelete={() => setConfirmDelete(l)}
                   onStatusChange={handleStatusChange}
@@ -534,7 +551,7 @@ export default function LMLeads({ view: initialView = 'all' }) {
                 <LeadRow
                   key={l.id}
                   lead={l}
-                  onView={() => setViewingLead(l)}
+                  onView={() => setViewingId(l.id)}
                   onEdit={() => setEditingLead(l)}
                   onDelete={() => setConfirmDelete(l)}
                   selected={selected}
@@ -620,8 +637,8 @@ export default function LMLeads({ view: initialView = 'all' }) {
         {viewingLead && (
           <LeadDetailDrawer
             lead={viewingLead}
-            onClose={() => setViewingLead(null)}
-            onEdit={() => { setEditingLead(viewingLead); setViewingLead(null); }}
+            onClose={() => setViewingId(null)}
+            onEdit={() => { setEditingLead(viewingLead); setViewingId(null); }}
             onStatusChange={(s) => handleStatusChange(viewingLead, s)}
           />
         )}
@@ -647,7 +664,6 @@ export default function LMLeads({ view: initialView = 'all' }) {
    ═══════════════════════════════════════════════════════════════ */
 function LeadCard({ lead: l, onView, onEdit, onDelete, onStatusChange, onAgentChange, agents }) {
   const meta = statusMeta(l.status);
-  const SourceIcon = Globe; // Simplified for now, can map if needed
 
   return (
     <div className="group relative flex flex-col rounded-2xl border-2 border-brand-lilac/80 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:border-brand-magenta/50 hover:shadow-[0_20px_45px_-15px_rgba(227,28,121,0.25)]">
@@ -664,7 +680,7 @@ function LeadCard({ lead: l, onView, onEdit, onDelete, onStatusChange, onAgentCh
             </button>
             <p className="truncate text-[11px] font-mono text-brand-ink/50">{l.id}</p>
           </div>
-          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${TONES[meta.tone]}`}>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ring-1 ${TONES[meta.tone]}`}>
             {meta.label}
           </span>
         </div>
@@ -673,7 +689,7 @@ function LeadCard({ lead: l, onView, onEdit, onDelete, onStatusChange, onAgentCh
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
             <Phone size={11} className="shrink-0 text-brand-ink/50" />
             <span className="truncate text-brand-ink/50">Phone</span>
-            <span className="truncate text-right font-semibold text-brand-ink">{leadPhone(l)}</span>
+            <span className="truncate text-right font-semibold text-brand-ink">{leadPhone(l) || '—'}</span>
           </div>
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
             <Mail size={11} className="shrink-0 text-brand-ink/50" />
@@ -766,7 +782,7 @@ function LeadRow({ lead: l, onView, onEdit, onDelete, selected, onToggle }) {
 
       {/* Status */}
       <div>
-        <span className={`inline-flex h-7 w-28 items-center justify-center whitespace-nowrap rounded-full border text-[10px] font-bold uppercase ${TONES[meta.tone]}`}>
+        <span className={`inline-flex h-7 w-28 items-center justify-center whitespace-nowrap rounded-full text-[10px] font-bold uppercase ring-1 ${TONES[meta.tone]}`}>
           {meta.label}
         </span>
       </div>
@@ -906,16 +922,16 @@ function AddLeadModal({ agents, sources, onClose, onSubmit }) {
 function EditLeadModal({ lead, agents, sources, onClose, onSubmit }) {
   useLockBodyScroll();
   const [form, setForm] = useState({
-    name: lead.name || '',
-    phone: lead.phone || lead.mobile || '',
-    email: lead.email || '',
-    source: lead.leadSource || lead.source || '',
-    assignedAgent: lead.assignedAgent || '',
+    name: String(lead.name ?? ''),
+    phone: String(leadPhone(lead) ?? ''),
+    email: String(leadEmail(lead) ?? ''),
+    source: String(lead.leadSource || lead.source || ''),
+    assignedAgent: isAssigned(lead) ? lead.assignedAgent : '',
     campaign: lead.campaign || '',
     project: lead.project || '',
     city: lead.city || '',
     priority: lead.priority || 'Medium',
-    status: lead.status || 'Fresh',
+    status: STATUS_OPTIONS.find((s) => s.aliases.includes(norm(lead.status)))?.value || 'Fresh',
     notes: lead.notes || '',
   });
   const [error, setError] = useState('');
@@ -931,8 +947,9 @@ function EditLeadModal({ lead, agents, sources, onClose, onSubmit }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim()) return setError('Name is required');
-    if (form.phone && form.phone.replace(/\D/g, '').length < 7) return setError('Enter a valid phone number');
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) return setError('Enter a valid email address');
+    if (!form.phone.trim() && !form.email.trim()) return setError('Add a phone number or an email');
+    if (form.phone.trim() && form.phone.replace(/\D/g, '').length < 7) return setError('Enter a valid phone number');
+    if (form.email.trim() && !/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError('Enter a valid email address');
     
     // Map back to canonical keys used in the table
     onSubmit({
@@ -940,7 +957,7 @@ function EditLeadModal({ lead, agents, sources, onClose, onSubmit }) {
       phone: form.phone.trim(),
       email: form.email.trim(),
       leadSource: form.source,
-      assignedAgent: form.assignedAgent,
+      assignedAgent: form.assignedAgent || 'Unassigned',
       campaign: form.campaign,
       project: form.project,
       city: form.city,
@@ -1119,7 +1136,13 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange }) {
   }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Lead details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Lead details"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel animate-slide-in-right">
         <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
           <div className="flex min-w-0 items-center gap-3">
@@ -1138,7 +1161,7 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange }) {
 
         <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${TONES[meta.tone]}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${TONES[meta.tone]}`}>
               {meta.label}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-lilac/60 px-3 py-1.5 text-xs font-bold text-brand-purple">
@@ -1161,9 +1184,11 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange }) {
                 <p className="font-display text-lg font-bold text-brand-ink">{l.name}</p>
                 <p className="font-mono text-[11px] text-brand-ink/50">{l.id}</p>
                 <div className="mt-2 space-y-1.5 text-xs text-brand-ink/70">
-                  <span className="flex items-center gap-1.5">
-                    <Phone size={11} className="shrink-0 text-brand-magenta" /> {leadPhone(l)}
-                  </span>
+                  {leadPhone(l) && (
+                    <span className="flex items-center gap-1.5">
+                      <Phone size={11} className="shrink-0 text-brand-magenta" /> {leadPhone(l)}
+                    </span>
+                  )}
                   {leadEmail(l) && (
                     <span className="flex items-center gap-1.5 break-all">
                       <Mail size={11} className="shrink-0 text-brand-magenta" /> {leadEmail(l)}
@@ -1219,7 +1244,7 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange }) {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {STATUS_OPTIONS.map((s) => {
-                const active = norm(l.status) === norm(s.value);
+                const active = statusMeta(l.status).value === s.value;
                 return (
                   <button
                     key={s.value}

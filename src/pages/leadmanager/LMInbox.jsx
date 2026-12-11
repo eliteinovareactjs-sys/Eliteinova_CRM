@@ -2,11 +2,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, ChevronLeft, ChevronRight, X, Inbox, Layers, Globe, Megaphone,
-  Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2, CalendarDays,
-  Radio, Users, Clock, Zap, Eye, Pencil, Trash2, Grid3x3, List, UserCheck,
+  Phone, Mail, Filter, CheckCircle2, AlertCircle, Building2,
+  Users, Clock, Eye, Pencil, Trash2, Grid3x3, List,
   UserPlus, Briefcase, Activity, MessageSquare, User, MapPin, Calendar,
-  Sparkles, Target, ShieldAlert, Copy, Ban, ArrowRightCircle, Flag,
-  CircleSlash, ShieldCheck, ChevronsLeft, ChevronsRight,
+  Sparkles, Target, Copy, Ban, ArrowRightCircle, Flag,
+  ChevronsLeft, ChevronsRight,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -188,6 +188,13 @@ export default function LMInbox({ view: initialView = 'all' }) {
     })));
     setSelected(new Set());
     setPage(1);
+    setSearch('');
+    setPriorityFilter('all');
+    setSourceFilter('all');
+    setBulkAgent('');
+    setViewingId(null);
+    setEditingLead(null);
+    setConfirmDelete(null);
   }, [activeWebsiteId]);
 
   useEffect(() => { setActiveView(initialView); }, [initialView]);
@@ -848,10 +855,10 @@ function EditLeadModal({ lead, agents, sources, onClose, onSubmit, onAction }) {
   useLockBodyScroll();
 
   const [form, setForm] = useState({
-    name: lead.name || '',
-    phone: leadPhone(lead),
-    email: leadEmail(lead),
-    source: lead.leadSource || '',
+    name: String(lead.name ?? ''),
+    phone: String(leadPhone(lead) ?? ''),
+    email: String(leadEmail(lead) ?? ''),
+    source: String(lead.leadSource ?? ''),
     assignedAgent: isAssigned(lead) ? lead.assignedAgent : '',
     campaign: lead.campaign || '',
     project: lead.project || '',
@@ -911,6 +918,7 @@ function EditLeadModal({ lead, agents, sources, onClose, onSubmit, onAction }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit lead">
       <div className="absolute inset-0 bg-brand-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <form
+        noValidate
         onSubmit={handleSubmit}
         className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-brand-lilac bg-gradient-to-br from-white via-white to-brand-mist/40 shadow-[0_24px_60px_-20px_rgba(139,47,214,0.45)]"
       >
@@ -1045,7 +1053,13 @@ function LeadDetailDrawer({ lead: l, onClose, onEdit, onStatusChange, onPriority
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Lead details" className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Lead details"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-sm"
+    >
       <div className="h-full w-full max-w-lg animate-slide-in-right overflow-y-auto overflow-x-hidden overscroll-contain bg-white shadow-panel">
         <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-brand-lilac bg-gradient-to-r from-brand-mist to-white px-5 py-4 shadow-sm">
           <div className="flex min-w-0 items-center gap-3">

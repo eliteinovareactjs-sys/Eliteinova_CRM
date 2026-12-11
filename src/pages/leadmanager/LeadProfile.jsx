@@ -181,7 +181,7 @@ function buildProfile(raw, agents) {
     leadSource: raw.leadSource || 'Manual Entry',
     campaign: raw.campaign || '',
     category: raw.category || raw.interest || raw.project || '',
-    priority: raw.priority || 'Medium',
+    priority: priorityMeta(raw.priority).value,
     stage,
     status: raw.leadStatus || deriveStatus(stage),
     assignedAgent: agentName,
@@ -338,6 +338,9 @@ export default function LeadProfile({ leadId: leadIdProp }) {
             out.push(mkEvent('status', `Status changed: ${profile.status} → ${st}`, '', 'System', new Date(Date.now() + 3000).toISOString()));
             patch.status = st;
           }
+          if (CLOSURE_STAGES.includes(next)) {
+            out.push(mkEvent('closure', 'Lead closed', `Closed as ${STAGE_BY_KEY[next].label} (from call outcome)`, 'System', new Date(Date.now() + 4000).toISOString()));
+          }
         }
       }
     } else if (kind === 'whatsapp' || kind === 'sms') {
@@ -431,16 +434,18 @@ export default function LeadProfile({ leadId: leadIdProp }) {
   };
 
   /* ========== NO LEAD SELECTED / NOT FOUND ========== */
-  if (!profile) {
+  if (!rawLead) {
     return (
       <LeadPicker
         leads={websiteLeads}
-        notFound={!!selectedId && !rawLead}
+        notFound={!!selectedId}
         activeWebsite={activeWebsite}
         onSelect={(id) => setSelectedId(id)}
       />
     );
   }
+  /* Profile for this lead is still being built — render nothing for this one frame */
+  if (!profile || String(profile.id) !== String(rawLead.id)) return null;
 
   const stage = STAGE_BY_KEY[profile.stage] || STAGE_BY_KEY.new;
   const prio = priorityMeta(profile.priority);
@@ -468,7 +473,11 @@ export default function LeadProfile({ leadId: leadIdProp }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => (routeId ? navigate(-1) : setSelectedId(null))}
+              onClick={() => {
+                if (!routeId) { setSelectedId(null); return; }
+                if (window.history.state?.idx > 0) navigate(-1);
+                else navigate('/leads');
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-4 py-2 text-xs font-semibold text-brand-ink transition-all hover:border-brand-magenta/40 hover:text-brand-magenta"
             >
               <ArrowLeft size={14} /> {routeId ? 'Back' : 'Switch lead'}
@@ -601,7 +610,7 @@ export default function LeadProfile({ leadId: leadIdProp }) {
           {/* RIGHT — Composer + timeline */}
           <div className="min-w-0 space-y-5">
             <div ref={composerRef} className="scroll-mt-4">
-              <Composer tab={composerTab} onTab={setComposerTab} profile={profile} onSubmit={handleLogActivity} />
+              <Composer key={profile.id} tab={composerTab} onTab={setComposerTab} profile={profile} onSubmit={handleLogActivity} />
             </div>
 
             <Panel
@@ -783,6 +792,7 @@ function Composer({ tab, onTab, profile, onSubmit }) {
     } else if (tab === 'followup') {
       if (!when) return setError('Pick a date and time for the follow-up');
       if (Number.isNaN(toTime(when))) return setError('Enter a valid date and time');
+      if (toTime(when) <= Date.now()) return setError('Follow-up must be in the future');
       onSubmit('followup', { when, message: message.trim() });
     } else {
       if (!message.trim()) return setError('Write something first');

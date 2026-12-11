@@ -4,7 +4,7 @@ import {
   BarChart3, Layers, UserPlus, UserCheck, UserMinus, PhoneCall, Star, BadgeCheck, XCircle,
   Globe, Megaphone, MessageCircle, Phone, Users, Footprints, Share2, Search, Download,
   Building2, Calendar, Filter, TrendingUp, CalendarCheck, Target, Activity, CheckCircle2,
-  AlertCircle, Tag, ArrowDown, FileBarChart,
+  AlertCircle, Tag, ArrowDown, ArrowUp, ArrowUpDown, FileBarChart, Printer, Lightbulb, X, Clock,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -13,6 +13,10 @@ import { AGENTS, LEADS } from '../../data/mockData';
 /* ═══════════════════════════════════════════════════════════════
    CONSTANTS
    ═══════════════════════════════════════════════════════════════ */
+const DAY = 86400000;
+const DRAWER_LIMIT = 50;
+const MAX_BUCKETS = 60;
+
 const VIEWS = [
   { key: 'leads',      label: 'Lead Reports',       icon: Layers,     subtitle: 'Where every lead stands in the pipeline' },
   { key: 'source',     label: 'Source Reports',     icon: Globe,      subtitle: 'Compare lead quality across sources' },
@@ -21,10 +25,18 @@ const VIEWS = [
 ];
 
 const RANGES = [
-  { key: 'all', label: 'All time',     days: 0 },
-  { key: '7',   label: 'Last 7 days',  days: 7 },
-  { key: '30',  label: 'Last 30 days', days: 30 },
-  { key: '90',  label: 'Last 90 days', days: 90 },
+  { key: 'all',    label: 'All time',     days: 0 },
+  { key: '7',      label: 'Last 7 days',  days: 7 },
+  { key: '30',     label: 'Last 30 days', days: 30 },
+  { key: '90',     label: 'Last 90 days', days: 90 },
+  { key: 'custom', label: 'Custom range', days: 0 },
+];
+
+const GRANULARITIES = [
+  { key: 'auto',  label: 'Auto' },
+  { key: 'day',   label: 'Daily' },
+  { key: 'week',  label: 'Weekly' },
+  { key: 'month', label: 'Monthly' },
 ];
 
 const TONES = {
@@ -66,12 +78,12 @@ const OTHER_SOURCE = { key: 'Other', icon: Tag, match: [] };
 
 /* Pipeline stages, in order. rank = furthest stage a lead has reached */
 const STAGES = [
-  { key: 'lead',      label: 'Lead',      rank: 0, icon: Layers },
-  { key: 'contact',   label: 'Contact',   rank: 1, icon: PhoneCall },
+  { key: 'lead',       label: 'Lead',       rank: 0, icon: Layers },
+  { key: 'contact',    label: 'Contact',    rank: 1, icon: PhoneCall },
   { key: 'interested', label: 'Interested', rank: 2, icon: Star },
-  { key: 'followup',  label: 'Follow-up', rank: 3, icon: CalendarCheck },
-  { key: 'qualified', label: 'Qualified', rank: 4, icon: Target },
-  { key: 'converted', label: 'Converted', rank: 5, icon: BadgeCheck },
+  { key: 'followup',   label: 'Follow-up',  rank: 3, icon: CalendarCheck },
+  { key: 'qualified',  label: 'Qualified',  rank: 4, icon: Target },
+  { key: 'converted',  label: 'Converted',  rank: 5, icon: BadgeCheck },
 ];
 
 const STATUS_RANK = {
@@ -83,6 +95,44 @@ const STATUS_RANK = {
   won: 5, converted: 5,
 };
 const LOST_STATUSES = ['lost', 'invalid'];
+
+/* The ten headline numbers. `field` reads from aggregate(); `pred` decides which leads are listed on click. */
+const METRICS = [
+  { key: 'total',      field: 'total',      label: 'Total Leads', icon: Layers,     color: 'purple',  pred: () => true },
+  { key: 'fresh',      field: 'fresh',      label: 'New Leads',   icon: UserPlus,   color: 'purple',  pred: (l) => l._rank === 0 && !l._lost },
+  { key: 'assigned',   field: 'assigned',   label: 'Assigned',    icon: UserCheck,  color: 'emerald', pred: (l) => isAssigned(l) },
+  { key: 'unassigned', field: 'unassigned', label: 'Unassigned',  icon: UserMinus,  color: 'rose',    pred: (l) => !isAssigned(l), lowerIsBetter: true },
+  { key: 'contacted',  field: 'contacted',  label: 'Contacted',   icon: PhoneCall,  color: 'amber',   pred: (l) => l._rank >= 1 },
+  { key: 'interested', field: 'interested', label: 'Interested',  icon: Star,       color: 'amber',   pred: (l) => l._rank >= 2 },
+  { key: 'qualified',  field: 'qualified',  label: 'Qualified',   icon: Target,     color: 'purple',  pred: (l) => l._rank >= 4 },
+  { key: 'converted',  field: 'converted',  label: 'Converted',   icon: BadgeCheck, color: 'emerald', pred: (l) => l._won },
+  { key: 'lost',       field: 'lost',       label: 'Lost',        icon: XCircle,    color: 'rose',    pred: (l) => l._lost, lowerIsBetter: true },
+];
+
+const SOURCE_COLS = [
+  { key: 'name',       label: 'Source' },
+  { key: 'total',      label: 'Leads' },
+  { key: 'share',      label: 'Share' },
+  { key: 'contacted',  label: 'Contacted' },
+  { key: 'interested', label: 'Interested' },
+  { key: 'qualified',  label: 'Qualified' },
+  { key: 'converted',  label: 'Converted' },
+  { key: 'lost',       label: 'Lost' },
+  { key: 'rate',       label: 'Conv. rate' },
+];
+
+const AGENT_COLS = [
+  { key: 'name',        label: 'Agent' },
+  { key: 'assigned',    label: 'Assigned' },
+  { key: 'contacted',   label: 'Contacted' },
+  { key: 'contactRate', label: 'Contact rate' },
+  { key: 'calls',       label: 'Calls' },
+  { key: 'followUps',   label: 'Follow-ups' },
+  { key: 'qualified',   label: 'Qualified' },
+  { key: 'conversions', label: 'Converted' },
+  { key: 'lost',        label: 'Lost' },
+  { key: 'rate',        label: 'Conv. rate' },
+];
 
 const norm = (v) => String(v ?? '').toLowerCase().replace(/[\s_-]+/g, '');
 const isAssigned = (l) => !!l.assignedAgent && norm(l.assignedAgent) !== 'unassigned';
@@ -99,6 +149,11 @@ const toTime = (d) => {
   if (!d) return NaN;
   const t = new Date(d).getTime();
   return Number.isNaN(t) ? NaN : t;
+};
+
+const formatDate = (d) => {
+  const t = toTime(d);
+  return Number.isNaN(t) ? '—' : new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 const pct = (n, d) => (d > 0 ? Math.round((n / d) * 1000) / 10 : 0);
@@ -128,6 +183,8 @@ const sourceKeyOf = (l) => {
   if (hit) return hit.key;
   return l.campaign ? 'Campaign' : OTHER_SOURCE.key;
 };
+
+const stageLabelOf = (l) => (l._lost ? 'Lost' : STAGES[Math.min(l._rank, 5)].label);
 
 /* Every lead gets a guaranteed unique id and derived report fields */
 const buildLeads = (websiteId) =>
@@ -165,6 +222,17 @@ const aggregate = (rows) => {
   };
 };
 
+const sortRows = (rows, sort) =>
+  [...rows].sort((a, b) => {
+    const av = a[sort.key];
+    const bv = b[sort.key];
+    const cmp = typeof av === 'string' ? av.localeCompare(bv) : (av ?? 0) - (bv ?? 0);
+    return (sort.dir === 'asc' ? cmp : -cmp) || String(a.name).localeCompare(String(b.name));
+  });
+
+const nextSort = (cur, key) =>
+  cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' ? 'asc' : 'desc' };
+
 const csvCell = (v) => {
   const s = String(v ?? '');
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -182,6 +250,94 @@ const downloadCsv = (filename, headers, rows) => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
+/* Ref-counted scroll lock + Escape handling for the lead list popup */
+let scrollLockCount = 0;
+let scrollLockSaved = null;
+function useLockBodyScroll() {
+  useEffect(() => {
+    if (scrollLockCount === 0) {
+      scrollLockSaved = { y: window.scrollY, body: document.body.style.overflow, html: document.documentElement.style.overflow };
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    }
+    scrollLockCount += 1;
+    return () => {
+      scrollLockCount -= 1;
+      if (scrollLockCount === 0 && scrollLockSaved) {
+        document.body.style.overflow = scrollLockSaved.body;
+        document.documentElement.style.overflow = scrollLockSaved.html;
+        window.scrollTo(0, scrollLockSaved.y);
+        scrollLockSaved = null;
+      }
+    };
+  }, []);
+}
+
+const escapeStack = [];
+function useEscape(handler) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    const token = {};
+    escapeStack.push(token);
+    const onKey = (e) => {
+      if (e.key === 'Escape' && escapeStack[escapeStack.length - 1] === token) ref.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const i = escapeStack.indexOf(token);
+      if (i >= 0) escapeStack.splice(i, 1);
+    };
+  }, []);
+}
+
+/* Calendar-aligned buckets between the first and last dated lead */
+function buildTrend(leads, granularity) {
+  const dated = leads.map((l) => ({ l, t: toTime(leadDate(l)) })).filter((x) => !Number.isNaN(x.t));
+  if (dated.length === 0) return null;
+  const min = Math.min(...dated.map((x) => x.t));
+  const max = Math.max(...dated.map((x) => x.t));
+  const span = max - min;
+
+  const startOf = (t, g) => {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    if (g === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); /* weeks start on Monday */
+    if (g === 'month') d.setDate(1);
+    return d.getTime();
+  };
+  const step = (t, g) => {
+    const d = new Date(t);
+    if (g === 'day') d.setDate(d.getDate() + 1);
+    else if (g === 'week') d.setDate(d.getDate() + 7);
+    else d.setMonth(d.getMonth() + 1);
+    return d.getTime();
+  };
+  const make = (g) => {
+    const out = [];
+    for (let cur = startOf(min, g); cur <= max && out.length < 400; cur = step(cur, g)) out.push({ start: cur, total: 0, converted: 0 });
+    return out;
+  };
+
+  let g = granularity === 'auto' ? (span <= 31 * DAY ? 'day' : span <= 150 * DAY ? 'week' : 'month') : granularity;
+  let buckets = make(g);
+  while (buckets.length > MAX_BUCKETS && g !== 'month') {
+    g = g === 'day' ? 'week' : 'month';
+    buckets = make(g);
+  }
+  dated.forEach(({ l, t }) => {
+    for (let i = buckets.length - 1; i >= 0; i -= 1) {
+      if (buckets[i].start <= t) {
+        buckets[i].total += 1;
+        if (l._won) buckets[i].converted += 1;
+        break;
+      }
+    }
+  });
+  return { unit: g, data: buckets };
+}
+
 /* ═══════════════════════════════════════════════════════════════
    MAIN COMPONENT
    ═══════════════════════════════════════════════════════════════ */
@@ -196,9 +352,14 @@ export default function LMReports() {
   const [allLeads, setAllLeads] = useState(() => buildLeads(activeWebsiteId));
   const [activeView, setActiveView] = useState('leads');
   const [range, setRange] = useState('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [agentFilter, setAgentFilter] = useState('all');
-  const [agentSort, setAgentSort] = useState('conversions');
+  const [agentSort, setAgentSort] = useState({ key: 'conversions', dir: 'desc' });
+  const [sourceSort, setSourceSort] = useState({ key: 'total', dir: 'desc' });
+  const [granularity, setGranularity] = useState('auto');
+  const [drawer, setDrawer] = useState(null); // { title, subtitle, rows }
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -207,6 +368,7 @@ export default function LMReports() {
     setAllLeads(buildLeads(activeWebsiteId));
     setSourceFilter('all');
     setAgentFilter('all');
+    setDrawer(null);
   }, [activeWebsiteId]);
 
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
@@ -226,46 +388,94 @@ export default function LMReports() {
     [agents]
   );
 
-  /* Date range → source → agent filters. Leads with no date are kept so nothing silently vanishes */
-  const leads = useMemo(() => {
-    const cutoff = rangeMeta.days ? Date.now() - rangeMeta.days * 86400000 : null;
-    return allLeads.filter((l) => {
-      if (cutoff !== null) {
-        const t = toTime(leadDate(l));
-        if (!Number.isNaN(t) && t < cutoff) return false;
-      }
-      if (sourceFilter !== 'all' && l._source !== sourceFilter) return false;
-      if (agentFilter !== 'all') {
-        if (agentFilter === 'none') { if (isAssigned(l)) return false; }
-        else if (agentOf(l)?.id !== agentFilter) return false;
-      }
-      return true;
-    });
-  }, [allLeads, rangeMeta, sourceFilter, agentFilter, agentOf]);
+  /* The date window in view: a preset, or a custom from/to pair */
+  const dateWindow = useMemo(() => {
+    if (range === 'custom') {
+      return {
+        from: customFrom ? new Date(`${customFrom}T00:00:00`).getTime() : null,
+        to: customTo ? new Date(`${customTo}T23:59:59.999`).getTime() : null,
+      };
+    }
+    return { from: rangeMeta.days ? Date.now() - rangeMeta.days * DAY : null, to: null };
+  }, [range, customFrom, customTo, rangeMeta]);
+
+  const matchesFilters = useCallback((l) => {
+    if (sourceFilter !== 'all' && l._source !== sourceFilter) return false;
+    if (agentFilter !== 'all') {
+      if (agentFilter === 'none') return !isAssigned(l);
+      return agentOf(l)?.id === agentFilter;
+    }
+    return true;
+  }, [sourceFilter, agentFilter, agentOf]);
+
+  /* Leads with no date are kept so nothing silently vanishes */
+  const leads = useMemo(() => allLeads.filter((l) => {
+    if (!matchesFilters(l)) return false;
+    const { from, to } = dateWindow;
+    if (from === null && to === null) return true;
+    const t = toTime(leadDate(l));
+    if (Number.isNaN(t)) return true;
+    return (from === null || t >= from) && (to === null || t <= to);
+  }), [allLeads, matchesFilters, dateWindow]);
 
   const totals = useMemo(() => aggregate(leads), [leads]);
+
+  /* The period of equal length just before the one in view, for “vs previous” arrows */
+  const prevTotals = useMemo(() => {
+    const { from, to } = dateWindow;
+    if (from === null) return null;
+    const len = (to ?? Date.now()) - from;
+    if (len <= 0) return null;
+    const rows = allLeads.filter((l) => {
+      if (!matchesFilters(l)) return false;
+      const t = toTime(leadDate(l));
+      return !Number.isNaN(t) && t >= from - len && t < from;
+    });
+    return rows.length ? aggregate(rows) : null;
+  }, [allLeads, matchesFilters, dateWindow]);
+
+  const deltaOf = (cur, prev, lowerIsBetter = false) => {
+    if (!prevTotals || !prev) return null;
+    const change = Math.round(((cur - prev) / prev) * 100);
+    return { text: `${change > 0 ? '+' : ''}${change}%`, flat: change === 0, good: lowerIsBetter ? change <= 0 : change >= 0 };
+  };
+
+  const overallRate = pct(totals.converted, totals.total);
+  const prevRate = prevTotals ? pct(prevTotals.converted, prevTotals.total) : null;
+  const rateDelta = prevRate === null || prevTotals.total === 0
+    ? null
+    : (() => {
+        const diff = Math.round((overallRate - prevRate) * 10) / 10;
+        return { text: `${diff > 0 ? '+' : ''}${diff} pp`, flat: diff === 0, good: diff >= 0 };
+      })();
 
   const sourceRows = useMemo(() => {
     const defs = [...SOURCE_DEFS, OTHER_SOURCE];
     return defs
       .map((d) => {
         const rows = leads.filter((l) => l._source === d.key);
-        return { ...d, ...aggregate(rows), share: pct(rows.length, leads.length) };
+        const agg = aggregate(rows);
+        return { ...d, ...agg, name: d.key, share: pct(rows.length, leads.length), rate: pct(agg.converted, agg.total) };
       })
       .filter((r) => r.key !== OTHER_SOURCE.key || r.total > 0);
   }, [leads]);
+
+  const sortedSources = useMemo(() => sortRows(sourceRows, sourceSort), [sourceRows, sourceSort]);
 
   const agentRows = useMemo(() => {
     const rows = agents.map((a) => {
       const mine = leads.filter((l) => agentOf(l)?.id === a.id);
       const agg = aggregate(mine);
       /* Use tracked counts when the data has them, otherwise infer from how far each lead progressed */
-      const calls = mine.reduce((s, l) => s + (Number.isFinite(Number(l.callsCompleted)) && l.callsCompleted !== undefined ? Number(l.callsCompleted) : l._rank >= 1 ? 1 : 0), 0);
-      const followUps = mine.reduce((s, l) => s + (Number.isFinite(Number(l.followUpsCompleted)) && l.followUpsCompleted !== undefined ? Number(l.followUpsCompleted) : l._rank >= 3 ? 1 : 0), 0);
+      const calls = mine.reduce((s, l) => s + (l.callsCompleted !== undefined && Number.isFinite(Number(l.callsCompleted)) ? Number(l.callsCompleted) : l._rank >= 1 ? 1 : 0), 0);
+      const followUps = mine.reduce((s, l) => s + (l.followUpsCompleted !== undefined && Number.isFinite(Number(l.followUpsCompleted)) ? Number(l.followUpsCompleted) : l._rank >= 3 ? 1 : 0), 0);
       return {
         agent: a,
+        name: a.name,
+        leads: mine,
         assigned: agg.total,
         contacted: agg.contacted,
+        contactRate: pct(agg.contacted, agg.total),
         calls,
         followUps,
         qualified: agg.qualified,
@@ -274,14 +484,7 @@ export default function LMReports() {
         rate: pct(agg.converted, agg.total),
       };
     });
-    const by = {
-      conversions: (x, y) => y.conversions - x.conversions || y.rate - x.rate,
-      rate: (x, y) => y.rate - x.rate || y.conversions - x.conversions,
-      assigned: (x, y) => y.assigned - x.assigned,
-      calls: (x, y) => y.calls - x.calls,
-      name: (x, y) => String(x.agent.name).localeCompare(String(y.agent.name)),
-    };
-    return rows.sort(by[agentSort] || by.conversions);
+    return sortRows(rows, agentSort);
   }, [agents, leads, agentOf, agentSort]);
 
   const agentTotals = useMemo(
@@ -297,9 +500,7 @@ export default function LMReports() {
   );
 
   const funnel = useMemo(() => {
-    const counts = [
-      totals.total, totals.contacted, totals.interested, totals.followedUp, totals.qualified, totals.converted,
-    ];
+    const counts = [totals.total, totals.contacted, totals.interested, totals.followedUp, totals.qualified, totals.converted];
     return STAGES.map((s, i) => ({
       ...s,
       count: counts[i],
@@ -321,24 +522,55 @@ export default function LMReports() {
     ];
   }, [leads, totals]);
 
-  /* Leads captured over time (8 buckets across the dated leads in view) */
-  const trend = useMemo(() => {
-    const dated = leads.map((l) => toTime(leadDate(l))).filter((t) => !Number.isNaN(t));
-    if (dated.length === 0) return null;
-    const min = Math.min(...dated);
-    const max = Math.max(...dated);
-    const buckets = 8;
-    const span = Math.max(max - min, 1);
-    const data = Array.from({ length: buckets }, (_, i) => ({ start: min + (span / buckets) * i, total: 0, converted: 0 }));
-    leads.forEach((l) => {
-      const t = toTime(leadDate(l));
-      if (Number.isNaN(t)) return;
-      const i = Math.min(buckets - 1, Math.floor(((t - min) / span) * buckets));
-      data[i].total += 1;
-      if (l._won) data[i].converted += 1;
-    });
-    return data;
+  const trend = useMemo(() => buildTrend(leads, granularity), [leads, granularity]);
+
+  /* Average days from capture to conversion, when both dates exist */
+  const avgDaysToConvert = useMemo(() => {
+    const days = leads
+      .filter((l) => l._won)
+      .map((l) => (toTime(l.convertedAt) - toTime(leadDate(l))) / DAY)
+      .filter((d) => Number.isFinite(d) && d >= 0);
+    return days.length ? days.reduce((s, d) => s + d, 0) / days.length : null;
   }, [leads]);
+
+  const bestSource = useMemo(
+    () => sourceRows.filter((r) => r.total > 0).sort((a, b) => b.rate - a.rate || b.total - a.total)[0],
+    [sourceRows]
+  );
+
+  /* Plain-language takeaways drawn from the numbers in view */
+  const insights = useMemo(() => {
+    const out = [];
+    if (totals.total === 0) return out;
+
+    if (totals.unassigned > 0) {
+      const p = pct(totals.unassigned, totals.total);
+      out.push({ tone: p >= 25 ? 'rose' : 'amber', icon: UserMinus, title: `${totals.unassigned} lead${totals.unassigned === 1 ? ' has' : 's have'} no owner`, text: `${fmtPct(p)} of leads are waiting to be assigned.` });
+    }
+    const idle = agentRows.filter((r) => r.assigned > 0 && r.contacted === 0);
+    if (idle.length > 0) {
+      out.push({ tone: 'rose', icon: PhoneCall, title: `${idle.map((r) => r.name).slice(0, 2).join(', ')}${idle.length > 2 ? ` +${idle.length - 2}` : ''} not contacted any leads`, text: 'They have leads assigned but none has been reached yet.' });
+    }
+    const untouched = totals.fresh;
+    if (untouched > 0 && pct(untouched, totals.total) >= 30) {
+      out.push({ tone: 'amber', icon: Clock, title: `${fmtPct(pct(untouched, totals.total))} of leads are still new`, text: `${untouched} lead${untouched === 1 ? '' : 's'} haven’t been worked yet.` });
+    }
+    const drops = funnel.slice(1).filter((s, i) => funnel[i].count >= 5).sort((a, b) => a.ofPrev - b.ofPrev);
+    if (drops.length && drops[0].ofPrev < 60) {
+      const s = drops[0];
+      const prev = funnel[s.rank - 1];
+      out.push({ tone: 'amber', icon: ArrowDown, title: `Biggest drop-off: ${prev.label} → ${s.label}`, text: `Only ${fmtPct(s.ofPrev)} of leads continue (${s.dropped} dropped).` });
+    }
+    const ranked = sourceRows.filter((r) => r.total >= 3).sort((a, b) => b.rate - a.rate);
+    if (ranked.length && ranked[0].rate > 0) {
+      out.push({ tone: 'emerald', icon: TrendingUp, title: `${ranked[0].key} converts best`, text: `${fmtPct(ranked[0].rate)} conversion across ${ranked[0].total} leads.` });
+    }
+    const top = agentRows.filter((r) => r.conversions > 0).sort((a, b) => b.conversions - a.conversions || b.rate - a.rate)[0];
+    if (top) {
+      out.push({ tone: 'emerald', icon: BadgeCheck, title: `${top.name} leads the team`, text: `${top.conversions} conversion${top.conversions === 1 ? '' : 's'} at ${fmtPct(top.rate)}.` });
+    }
+    return out.slice(0, 4);
+  }, [totals, funnel, sourceRows, agentRows]);
 
   const sourcesInData = useMemo(
     () => [...SOURCE_DEFS, OTHER_SOURCE].filter((d) => allLeads.some((l) => l._source === d.key)),
@@ -346,7 +578,7 @@ export default function LMReports() {
   );
 
   const filtersActive = range !== 'all' || sourceFilter !== 'all' || agentFilter !== 'all';
-  const clearFilters = () => { setRange('all'); setSourceFilter('all'); setAgentFilter('all'); };
+  const clearFilters = () => { setRange('all'); setCustomFrom(''); setCustomTo(''); setSourceFilter('all'); setAgentFilter('all'); };
 
   const viewCounts = {
     leads: totals.total,
@@ -355,29 +587,22 @@ export default function LMReports() {
     conversion: totals.converted,
   };
 
-  /* ========== EXPORT ========== */
+  /* ========== ACTIONS ========== */
+  const openLeads = (title, subtitle, rows) => setDrawer({ title, subtitle, rows });
+
   const exportCsv = () => {
     const stamp = new Date().toISOString().slice(0, 10);
     if (activeView === 'leads') {
-      downloadCsv(`lead-report-${stamp}.csv`, ['Metric', 'Count', '% of total'], [
-        ['Total leads', totals.total, '100%'],
-        ['New leads', totals.fresh, fmtPct(pct(totals.fresh, totals.total))],
-        ['Assigned leads', totals.assigned, fmtPct(pct(totals.assigned, totals.total))],
-        ['Unassigned leads', totals.unassigned, fmtPct(pct(totals.unassigned, totals.total))],
-        ['Contacted leads', totals.contacted, fmtPct(pct(totals.contacted, totals.total))],
-        ['Interested leads', totals.interested, fmtPct(pct(totals.interested, totals.total))],
-        ['Qualified leads', totals.qualified, fmtPct(pct(totals.qualified, totals.total))],
-        ['Converted leads', totals.converted, fmtPct(pct(totals.converted, totals.total))],
-        ['Lost leads', totals.lost, fmtPct(pct(totals.lost, totals.total))],
-      ]);
+      downloadCsv(`lead-report-${stamp}.csv`, ['Metric', 'Count', '% of total'],
+        METRICS.map((m) => [m.label, totals[m.field], m.key === 'total' ? '100%' : fmtPct(pct(totals[m.field], totals.total))]));
     } else if (activeView === 'source') {
       downloadCsv(`source-report-${stamp}.csv`,
         ['Source', 'Leads', 'Share', 'Contacted', 'Interested', 'Qualified', 'Converted', 'Lost', 'Conversion rate'],
-        sourceRows.map((r) => [r.key, r.total, fmtPct(r.share), r.contacted, r.interested, r.qualified, r.converted, r.lost, fmtPct(pct(r.converted, r.total))]));
+        sortedSources.map((r) => [r.key, r.total, fmtPct(r.share), r.contacted, r.interested, r.qualified, r.converted, r.lost, fmtPct(r.rate)]));
     } else if (activeView === 'agent') {
       downloadCsv(`agent-report-${stamp}.csv`,
-        ['Agent', 'Team', 'Leads assigned', 'Leads contacted', 'Calls completed', 'Follow-ups completed', 'Qualified', 'Conversions', 'Lost', 'Conversion rate'],
-        agentRows.map((r) => [r.agent.name, r.agent.team || '', r.assigned, r.contacted, r.calls, r.followUps, r.qualified, r.conversions, r.lost, fmtPct(r.rate)]));
+        ['Agent', 'Team', 'Leads assigned', 'Leads contacted', 'Contact rate', 'Calls completed', 'Follow-ups completed', 'Qualified', 'Conversions', 'Lost', 'Conversion rate'],
+        agentRows.map((r) => [r.agent.name, r.agent.team || '', r.assigned, r.contacted, fmtPct(r.contactRate), r.calls, r.followUps, r.qualified, r.conversions, r.lost, fmtPct(r.rate)]));
     } else {
       downloadCsv(`conversion-report-${stamp}.csv`,
         ['Stage', 'Leads', '% of all leads', '% of previous stage', 'Dropped from previous'],
@@ -386,15 +611,18 @@ export default function LMReports() {
     showToast(`${currentView.label} exported`);
   };
 
-  const overallRate = pct(totals.converted, totals.total);
-  const bestSource = useMemo(
-    () => sourceRows.filter((r) => r.total > 0).sort((a, b) => pct(b.converted, b.total) - pct(a.converted, a.total) || b.total - a.total)[0],
-    [sourceRows]
-  );
+  const exportDrawer = (title, rows) => {
+    downloadCsv(`${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Name', 'Phone', 'Email', 'Source', 'Campaign', 'Agent', 'Status', 'Stage', 'Created'],
+      rows.map((l) => [l.name, l.phone ?? l.mobile ?? '', l.email ?? '', l._source, l.campaign ?? '', isAssigned(l) ? l.assignedAgent : 'Unassigned', l.status, stageLabelOf(l), formatDate(leadDate(l))]));
+    showToast(`${rows.length} lead${rows.length === 1 ? '' : 's'} exported`);
+  };
+
+  const periodNote = prevTotals ? 'Arrows compare with the previous period of the same length.' : '';
 
   return (
     <div className="relative min-h-screen bg-gradient-to-b from-[#FDF8FE] via-white to-[#FBF3FF]">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden">
         <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-brand-magenta/[0.05] blur-3xl" />
         <div className="absolute top-1/2 -left-32 h-80 w-80 rounded-full bg-brand-purple/[0.05] blur-3xl" />
       </div>
@@ -415,7 +643,7 @@ export default function LMReports() {
               type="button"
               onClick={exportCsv}
               disabled={totals.total === 0}
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-brand-magenta to-brand-purple px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(227,28,121,0.5)] transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 print:hidden"
             >
               <Download size={13} /> Export CSV
             </button>
@@ -441,24 +669,26 @@ export default function LMReports() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <StatCard icon={Layers}     label="Total Leads"   value={totals.total}      color="purple" />
-            <StatCard icon={UserPlus}   label="New Leads"     value={totals.fresh}      color="purple" />
-            <StatCard icon={UserCheck}  label="Assigned"      value={totals.assigned}   color="emerald" />
-            <StatCard icon={UserMinus}  label="Unassigned"    value={totals.unassigned} color="rose" />
-            <StatCard icon={PhoneCall}  label="Contacted"     value={totals.contacted}  color="amber" />
-            <StatCard icon={Star}       label="Interested"    value={totals.interested} color="amber" />
-            <StatCard icon={Target}     label="Qualified"     value={totals.qualified}  color="purple" />
-            <StatCard icon={BadgeCheck} label="Converted"     value={totals.converted}  color="emerald" />
-            <StatCard icon={XCircle}    label="Lost"          value={totals.lost}       color="rose" />
-            <StatCard icon={TrendingUp} label="Conversion %"  value={overallRate}       color="emerald" suffix="%" decimals />
+            {METRICS.map((m) => (
+              <StatCard
+                key={m.key}
+                icon={m.icon}
+                label={m.label}
+                value={totals[m.field]}
+                color={m.color}
+                delta={deltaOf(totals[m.field], prevTotals?.[m.field], m.lowerIsBetter)}
+                onClick={totals[m.field] > 0 ? () => openLeads(m.label, `${totals[m.field]} lead${totals[m.field] === 1 ? '' : 's'} in this report`, leads.filter(m.pred)) : undefined}
+              />
+            ))}
+            <StatCard icon={TrendingUp} label="Conversion %" value={overallRate} color="emerald" suffix="%" decimals delta={rateDelta} />
           </div>
           <p className="text-[11px] text-brand-ink/50">
-            Contacted, Interested and Qualified count every lead that has reached that stage or gone further.
+            Contacted, Interested and Qualified count every lead that has reached that stage or gone further. Click a number to see its leads. {periodNote}
           </p>
         </div>
 
-        {/* VIEW TABS */}
-        <div className="card !p-2.5">
+        {/* VIEW TABS + FILTERS */}
+        <div className="card !p-2.5 print:hidden">
           <div className="flex flex-wrap items-center gap-1.5">
             {VIEWS.map((v) => {
               const Icon = v.icon;
@@ -508,6 +738,20 @@ export default function LMReports() {
               )}
             </div>
           </div>
+
+          {range === 'custom' && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t border-brand-lilac/60 px-1 pt-2.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-brand-ink/70">
+                From
+                <input type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} className="rounded-full border border-brand-lilac bg-white px-3 py-1.5 text-xs text-brand-ink focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20" />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-brand-ink/70">
+                To
+                <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} className="rounded-full border border-brand-lilac bg-white px-3 py-1.5 text-xs text-brand-ink focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20" />
+              </label>
+              {!customFrom && !customTo && <span className="text-[11px] text-brand-ink/50">Pick a start and/or end date.</span>}
+            </div>
+          )}
         </div>
 
         {/* ============ LEAD REPORTS ============ */}
@@ -518,13 +762,32 @@ export default function LMReports() {
             </Panel>
           ) : (
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              {insights.length > 0 && (
+                <Panel title="Insights" subtitle="What stands out in the numbers above" icon={Lightbulb} className="xl:col-span-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {insights.map((i) => {
+                      const Icon = i.icon;
+                      return (
+                        <div key={i.title} className="flex items-start gap-3 rounded-xl border border-brand-lilac/70 bg-white p-3">
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${TONES[i.tone]}`}><Icon size={15} /></span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-brand-ink">{i.title}</p>
+                            <p className="text-[11px] text-brand-ink/60">{i.text}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Panel>
+              )}
+
               <Panel title="Pipeline Breakdown" subtitle="How the leads in view are distributed" icon={Layers}>
-                <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-brand-lilac">
+                <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-brand-lilac" role="img" aria-label="Pipeline breakdown">
                   {statusMix.filter((p) => p.n > 0).map((p) => (
                     <span
                       key={p.key}
                       title={`${p.key}: ${p.n}`}
-                      className={`h-full bg-gradient-to-r ${BAR_COLORS[p.tone] || 'from-brand-purple to-brand-magenta'}`}
+                      className={`h-full bg-gradient-to-r ${BAR_COLORS[p.tone] || BAR_COLORS.purple}`}
                       style={{ width: `${pct(p.n, totals.total)}%` }}
                     />
                   ))}
@@ -555,8 +818,23 @@ export default function LMReports() {
                 subtitle="Captured leads and conversions across the selected period"
                 icon={Activity}
                 className="xl:col-span-2"
+                action={
+                  <div className="flex rounded-full border border-brand-lilac bg-white p-0.5 print:hidden">
+                    {GRANULARITIES.map((g) => (
+                      <button
+                        key={g.key}
+                        type="button"
+                        aria-pressed={granularity === g.key}
+                        onClick={() => setGranularity(g.key)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${granularity === g.key ? 'bg-gradient-to-r from-brand-magenta to-brand-purple text-white shadow-sm' : 'text-brand-ink/60 hover:text-brand-magenta'}`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+                }
               >
-                {trend ? <TrendChart data={trend} /> : (
+                {trend ? <TrendChart trend={trend} /> : (
                   <EmptyState icon={Calendar} message="No dates on these leads" hint="Add a created date to leads to see this trend." compact />
                 )}
               </Panel>
@@ -572,19 +850,26 @@ export default function LMReports() {
             ) : (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {sourceRows.map((r) => (
-                    <SourceCard key={r.key} row={r} best={bestSource?.key === r.key && r.converted > 0} />
+                  {sortedSources.map((r) => (
+                    <SourceCard
+                      key={r.key}
+                      row={r}
+                      best={bestSource?.key === r.key && r.converted > 0}
+                      onClick={r.total > 0 ? () => openLeads(`${r.key} leads`, `${r.total} lead${r.total === 1 ? '' : 's'} from this source`, leads.filter((l) => l._source === r.key)) : undefined}
+                    />
                   ))}
                 </div>
 
                 <DataTable
-                  headers={['Source', 'Leads', 'Share', 'Contacted', 'Interested', 'Qualified', 'Converted', 'Lost', 'Conv. rate']}
-                  rows={sourceRows.map((r) => ({
+                  columns={SOURCE_COLS}
+                  sort={sourceSort}
+                  onSort={(key) => setSourceSort((s) => nextSort(s, key))}
+                  rows={sortedSources.map((r) => ({
                     key: r.key,
                     cells: [
                       <span key="n" className="flex items-center gap-2 font-semibold text-brand-ink"><r.icon size={13} className="text-brand-magenta" />{r.key}</span>,
                       r.total, fmtPct(r.share), r.contacted, r.interested, r.qualified, r.converted, r.lost,
-                      <RateChip key="r" value={pct(r.converted, r.total)} />,
+                      <RateChip key="r" value={r.rate} />,
                     ],
                   }))}
                   footer={['All sources', totals.total, '100%', totals.contacted, totals.interested, totals.qualified, totals.converted, totals.lost, <RateChip key="f" value={overallRate} />]}
@@ -601,12 +886,8 @@ export default function LMReports() {
             subtitle={`${agentRows.length} agent${agentRows.length === 1 ? '' : 's'} in this project`}
             icon={Users}
             action={
-              <SelectBox value={agentSort} onChange={setAgentSort} label="Sort agents">
-                <option value="conversions">Most conversions</option>
-                <option value="rate">Best conversion rate</option>
-                <option value="assigned">Most leads</option>
-                <option value="calls">Most calls</option>
-                <option value="name">Name A–Z</option>
+              <SelectBox value={agentSort.key} onChange={(key) => setAgentSort({ key, dir: key === 'name' ? 'asc' : 'desc' })} label="Sort agents">
+                {AGENT_COLS.map((c) => <option key={c.key} value={c.key}>{c.key === 'name' ? 'Name A–Z' : `Sort by ${c.label.toLowerCase()}`}</option>)}
               </SelectBox>
             }
           >
@@ -615,20 +896,29 @@ export default function LMReports() {
             ) : (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  {agentRows.map((r, i) => <AgentCard key={r.agent.id} row={r} rank={i + 1} />)}
+                  {agentRows.map((r, i) => (
+                    <AgentCard
+                      key={r.agent.id}
+                      row={r}
+                      rank={i + 1}
+                      onClick={r.assigned > 0 ? () => openLeads(`${r.name}’s leads`, `${r.assigned} lead${r.assigned === 1 ? '' : 's'} assigned`, r.leads) : undefined}
+                    />
+                  ))}
                 </div>
 
                 <DataTable
-                  headers={['Agent', 'Assigned', 'Contacted', 'Calls', 'Follow-ups', 'Qualified', 'Converted', 'Lost', 'Conv. rate']}
+                  columns={AGENT_COLS}
+                  sort={agentSort}
+                  onSort={(key) => setAgentSort((s) => nextSort(s, key))}
                   rows={agentRows.map((r) => ({
                     key: r.agent.id,
                     cells: [
                       <span key="n" className="flex items-center gap-2 font-semibold text-brand-ink"><Avatar name={r.agent.name} size="xs" />{r.agent.name}</span>,
-                      r.assigned, r.contacted, r.calls, r.followUps, r.qualified, r.conversions, r.lost,
+                      r.assigned, r.contacted, fmtPct(r.contactRate), r.calls, r.followUps, r.qualified, r.conversions, r.lost,
                       <RateChip key="r" value={r.rate} />,
                     ],
                   }))}
-                  footer={['Team total', agentTotals.assigned, agentTotals.contacted, agentTotals.calls, agentTotals.followUps, agentTotals.qualified, agentTotals.conversions, agentTotals.lost, <RateChip key="f" value={pct(agentTotals.conversions, agentTotals.assigned)} />]}
+                  footer={['Team total', agentTotals.assigned, agentTotals.contacted, fmtPct(pct(agentTotals.contacted, agentTotals.assigned)), agentTotals.calls, agentTotals.followUps, agentTotals.qualified, agentTotals.conversions, agentTotals.lost, <RateChip key="f" value={pct(agentTotals.conversions, agentTotals.assigned)} />]}
                 />
                 <p className="text-[11px] text-brand-ink/50">
                   Calls and follow-ups use each lead’s tracked counts when available; otherwise they are estimated from how far the lead progressed.
@@ -640,35 +930,71 @@ export default function LMReports() {
 
         {/* ============ CONVERSION REPORTS ============ */}
         {activeView === 'conversion' && (
-          <Panel title="Conversion Funnel" subtitle="Lead → Contact → Interested → Follow-up → Qualified → Converted" icon={TrendingUp}>
-            {totals.total === 0 ? (
-              <EmptyState icon={TrendingUp} message="No leads to track" hint="The funnel fills in as leads move through the pipeline." />
-            ) : (
-              <div className="space-y-5">
-                <div className="space-y-1">
-                  {funnel.map((s, i) => (
-                    <div key={s.key}>
-                      {i > 0 && (
-                        <div className="flex items-center justify-center gap-2 py-1 text-[10px] font-semibold text-brand-ink/50">
-                          <ArrowDown size={11} className="text-brand-magenta" />
-                          {fmtPct(s.ofPrev)} continue
-                          {s.dropped > 0 && <span className="text-rose-500">· {s.dropped} dropped</span>}
-                        </div>
-                      )}
-                      <FunnelBar stage={s} />
-                    </div>
-                  ))}
-                </div>
+          <div className="space-y-5">
+            <Panel title="Conversion Funnel" subtitle="Lead → Contact → Interested → Follow-up → Qualified → Converted" icon={TrendingUp}>
+              {totals.total === 0 ? (
+                <EmptyState icon={TrendingUp} message="No leads to track" hint="The funnel fills in as leads move through the pipeline." />
+              ) : (
+                <div className="space-y-5">
+                  <div className="space-y-1">
+                    {funnel.map((s, i) => (
+                      <div key={s.key}>
+                        {i > 0 && (
+                          <div className="flex items-center justify-center gap-2 py-1 text-[10px] font-semibold text-brand-ink/50">
+                            <ArrowDown size={11} className="text-brand-magenta" />
+                            {fmtPct(s.ofPrev)} continue
+                            {s.dropped > 0 && <span className="text-rose-500">· {s.dropped} dropped</span>}
+                          </div>
+                        )}
+                        <FunnelBar
+                          stage={s}
+                          onClick={s.count > 0 ? () => openLeads(`${s.label} stage`, `${s.count} lead${s.count === 1 ? '' : 's'} reached this stage`, leads.filter((l) => (s.rank === 5 ? l._won : l._rank >= s.rank))) : undefined}
+                        />
+                      </div>
+                    ))}
+                  </div>
 
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <MiniMetric label="Lead → Contact" value={fmtPct(funnel[1].ofPrev)} />
-                  <MiniMetric label="Contact → Qualified" value={fmtPct(pct(totals.qualified, totals.contacted))} />
-                  <MiniMetric label="Qualified → Converted" value={fmtPct(funnel[5].ofPrev)} />
-                  <MiniMetric label="Lead → Converted" value={fmtPct(overallRate)} />
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                    <MiniMetric label="Lead → Contact" value={fmtPct(funnel[1].ofPrev)} />
+                    <MiniMetric label="Contact → Qualified" value={fmtPct(pct(totals.qualified, totals.contacted))} />
+                    <MiniMetric label="Qualified → Converted" value={fmtPct(funnel[5].ofPrev)} />
+                    <MiniMetric label="Lead → Converted" value={fmtPct(overallRate)} />
+                    <MiniMetric label="Avg. days to convert" value={avgDaysToConvert === null ? '—' : avgDaysToConvert.toFixed(1)} />
+                  </div>
                 </div>
-              </div>
+              )}
+            </Panel>
+
+            {totals.total > 0 && (
+              <Panel title="Funnel by Source" subtitle="How many leads from each source reach every stage" icon={Globe}>
+                <DataTable
+                  columns={[
+                    { label: 'Source' }, { label: 'Leads' }, { label: 'Contact' }, { label: 'Interested' },
+                    { label: 'Follow-up' }, { label: 'Qualified' }, { label: 'Converted' }, { label: 'Conv. rate' },
+                  ]}
+                  rows={sortedSources.filter((r) => r.total > 0).map((r) => ({
+                    key: r.key,
+                    cells: [
+                      <span key="n" className="flex items-center gap-2 font-semibold text-brand-ink"><r.icon size={13} className="text-brand-magenta" />{r.key}</span>,
+                      r.total, r.contacted, r.interested, r.followedUp, r.qualified, r.converted,
+                      <RateChip key="r" value={r.rate} />,
+                    ],
+                  }))}
+                  footer={['All sources', totals.total, totals.contacted, totals.interested, totals.followedUp, totals.qualified, totals.converted, <RateChip key="f" value={overallRate} />]}
+                />
+              </Panel>
             )}
-          </Panel>
+          </div>
+        )}
+
+        {drawer && (
+          <LeadsDrawer
+            title={drawer.title}
+            subtitle={drawer.subtitle}
+            rows={drawer.rows}
+            onClose={() => setDrawer(null)}
+            onExport={(rows) => exportDrawer(drawer.title, rows)}
+          />
         )}
 
         {toast && <Toast message={toast.msg} type={toast.type} />}
@@ -680,11 +1006,15 @@ export default function LMReports() {
 /* ═══════════════════════════════════════════════════════════════
    REPORT PIECES
    ═══════════════════════════════════════════════════════════════ */
-function FunnelBar({ stage: s }) {
+function FunnelBar({ stage: s, onClick }) {
   const Icon = s.icon;
   const width = Math.max(s.ofTotal, s.count > 0 ? 6 : 0);
+  const Root = onClick ? 'button' : 'div';
   return (
-    <div className="flex items-center gap-3">
+    <Root
+      {...(onClick ? { type: 'button', onClick, 'aria-label': `View leads at ${s.label} stage` } : {})}
+      className={`flex w-full items-center gap-3 rounded-xl text-left ${onClick ? 'cursor-pointer transition-colors hover:bg-brand-mist/60 focus:outline-none focus:ring-2 focus:ring-brand-magenta/30' : ''}`}
+    >
       <span className="flex w-28 shrink-0 items-center gap-2 text-xs font-semibold text-brand-ink">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-lilac/60 text-brand-magenta"><Icon size={13} /></span>
         {s.label}
@@ -698,7 +1028,7 @@ function FunnelBar({ stage: s }) {
         </div>
       </div>
       <span className="w-14 shrink-0 text-right font-mono text-[11px] text-brand-ink/60">{fmtPct(s.ofTotal)}</span>
-    </div>
+    </Root>
   );
 }
 
@@ -717,28 +1047,44 @@ function MetricBar({ label, value, total, tone }) {
   );
 }
 
-function TrendChart({ data }) {
+function TrendChart({ trend }) {
+  const { data, unit } = trend;
   const max = Math.max(...data.map((d) => d.total), 1);
-  const fmt = (t) => new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  const fmt = (t) => {
+    const d = new Date(t);
+    return unit === 'month'
+      ? d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })
+      : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  };
+  const labelEvery = Math.ceil(data.length / 10);
+  const totalLeads = data.reduce((s, d) => s + d.total, 0);
+  const totalWon = data.reduce((s, d) => s + d.converted, 0);
   return (
     <div>
-      <div className="flex h-44 items-end gap-2 rounded-xl border border-brand-lilac/60 bg-brand-mist/40 p-3">
-        {data.map((d, i) => (
-          <div key={i} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${fmt(d.start)} · ${d.total} leads · ${d.converted} converted`}>
-            <span className="font-mono text-[10px] font-bold text-brand-ink/70">{d.total}</span>
-            <div className="relative flex w-full flex-1 items-end">
-              <div className="w-full rounded-t-lg bg-gradient-to-t from-brand-purple to-brand-magenta transition-all duration-500 group-hover:brightness-110" style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 4 : 0 }}>
-                {d.converted > 0 && (
-                  <div className="w-full rounded-t-lg bg-emerald-400/90" style={{ height: `${(d.converted / d.total) * 100}%` }} />
-                )}
+      <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-brand-ink/60">
+        <span><span className="font-bold text-brand-ink">{totalLeads}</span> leads captured</span>
+        <span><span className="font-bold text-emerald-600">{totalWon}</span> converted</span>
+        <span>Peak: <span className="font-bold text-brand-ink">{max}</span> per {unit}</span>
+      </div>
+      <div className="flex gap-2">
+        <div className="flex h-44 w-6 shrink-0 flex-col justify-between py-3 text-right font-mono text-[9px] text-brand-ink/40" aria-hidden="true">
+          <span>{max}</span><span>{Math.round(max / 2)}</span><span>0</span>
+        </div>
+        <div className="flex h-44 min-w-0 flex-1 items-end gap-1.5 rounded-xl border border-brand-lilac/60 bg-brand-mist/40 p-3" role="img" aria-label={`Leads captured per ${unit}`}>
+          {data.map((d, i) => (
+            <div key={i} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${fmt(d.start)} · ${d.total} leads · ${d.converted} converted`}>
+              <div className="flex w-full flex-1 items-end">
+                <div className="w-full overflow-hidden rounded-t-md bg-gradient-to-t from-brand-purple to-brand-magenta transition-all duration-500 group-hover:brightness-110" style={{ height: `${(d.total / max) * 100}%`, minHeight: d.total ? 4 : 0 }}>
+                  {d.converted > 0 && <div className="w-full bg-emerald-400/90" style={{ height: `${(d.converted / d.total) * 100}%` }} />}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex gap-1.5 pl-8">
         {data.map((d, i) => (
-          <span key={i} className="min-w-0 flex-1 truncate text-center font-mono text-[9px] text-brand-ink/50">{fmt(d.start)}</span>
+          <span key={i} className="min-w-0 flex-1 truncate text-center font-mono text-[9px] text-brand-ink/50">{i % labelEvery === 0 ? fmt(d.start) : ''}</span>
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-brand-ink/60">
@@ -749,11 +1095,14 @@ function TrendChart({ data }) {
   );
 }
 
-function SourceCard({ row: r, best }) {
+function SourceCard({ row: r, best, onClick }) {
   const Icon = r.icon;
-  const rate = pct(r.converted, r.total);
+  const Root = onClick ? 'button' : 'div';
   return (
-    <div className={`group relative overflow-hidden rounded-2xl border-2 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_-14px_rgba(227,28,121,0.3)] ${best ? 'border-emerald-300' : 'border-brand-lilac/80 hover:border-brand-magenta/50'}`}>
+    <Root
+      {...(onClick ? { type: 'button', onClick, 'aria-label': `View ${r.key} leads` } : {})}
+      className={`group relative w-full overflow-hidden rounded-2xl border-2 bg-white p-4 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_-14px_rgba(227,28,121,0.3)] focus:outline-none focus:ring-2 focus:ring-brand-magenta/30 ${best ? 'border-emerald-300' : 'border-brand-lilac/80 hover:border-brand-magenta/50'}`}
+    >
       <span className="pointer-events-none absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-brand-magenta to-brand-purple transition-transform duration-500 group-hover:scale-x-100" />
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-magenta to-brand-purple text-white shadow-md">
@@ -768,18 +1117,22 @@ function SourceCard({ row: r, best }) {
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <MiniMetric label="Leads" value={r.total} />
         <MiniMetric label="Converted" value={r.converted} />
-        <MiniMetric label="Rate" value={fmtPct(rate)} />
+        <MiniMetric label="Rate" value={fmtPct(r.rate)} />
       </div>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-lilac">
         <div className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS.purple}`} style={{ width: `${Math.min(100, r.share)}%` }} />
       </div>
-    </div>
+    </Root>
   );
 }
 
-function AgentCard({ row: r, rank }) {
+function AgentCard({ row: r, rank, onClick }) {
+  const Root = onClick ? 'button' : 'div';
   return (
-    <div className="group relative overflow-hidden rounded-2xl border-2 border-brand-lilac/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-magenta/50 hover:shadow-[0_16px_36px_-14px_rgba(227,28,121,0.3)]">
+    <Root
+      {...(onClick ? { type: 'button', onClick, 'aria-label': `View ${r.name}’s leads` } : {})}
+      className="group relative w-full overflow-hidden rounded-2xl border-2 border-brand-lilac/80 bg-white p-4 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand-magenta/50 hover:shadow-[0_16px_36px_-14px_rgba(227,28,121,0.3)] focus:outline-none focus:ring-2 focus:ring-brand-magenta/30"
+    >
       <span className="pointer-events-none absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-brand-magenta to-brand-purple transition-transform duration-500 group-hover:scale-x-100" />
       <div className="flex items-center gap-3">
         <Avatar name={r.agent.name} />
@@ -795,16 +1148,27 @@ function AgentCard({ row: r, rank }) {
         <MiniMetric label="Qualified" value={r.qualified} />
         <MiniMetric label="Won" value={r.conversions} />
       </div>
-      <div className="mt-3">
-        <div className="mb-1 flex items-center justify-between text-[11px]">
-          <span className="font-semibold text-brand-ink/70">Conversion rate</span>
-          <span className="font-mono font-bold text-brand-ink">{fmtPct(r.rate)}</span>
+      <div className="mt-3 space-y-2">
+        <div>
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-brand-ink/70">Contact rate</span>
+            <span className="font-mono font-bold text-brand-ink">{fmtPct(r.contactRate)}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-brand-lilac">
+            <div className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS.amber}`} style={{ width: `${Math.min(100, r.contactRate)}%` }} />
+          </div>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-brand-lilac">
-          <div className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS.emerald}`} style={{ width: `${Math.min(100, r.rate)}%` }} />
+        <div>
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-brand-ink/70">Conversion rate</span>
+            <span className="font-mono font-bold text-brand-ink">{fmtPct(r.rate)}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-brand-lilac">
+            <div className={`h-full rounded-full bg-gradient-to-r ${BAR_COLORS.emerald}`} style={{ width: `${Math.min(100, r.rate)}%` }} />
+          </div>
         </div>
       </div>
-    </div>
+    </Root>
   );
 }
 
@@ -813,15 +1177,37 @@ function RateChip({ value }) {
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${TONES[tone]}`}>{fmtPct(value)}</span>;
 }
 
-function DataTable({ headers, rows, footer }) {
+/* columns: [{ label, key? }] — a column with a key can be sorted by clicking its header */
+function DataTable({ columns, rows, footer, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-brand-lilac/70 bg-white">
       <table className="w-full min-w-[720px] text-left text-xs">
         <thead>
           <tr className="border-b border-brand-lilac/70 bg-gradient-to-r from-brand-mist/70 to-transparent font-mono text-[10px] uppercase tracking-wider text-brand-ink/50">
-            {headers.map((h, i) => (
-              <th key={h} className={`px-4 py-3 font-medium ${i === 0 ? '' : 'text-right'}`}>{h}</th>
-            ))}
+            {columns.map((c, i) => {
+              const sortable = !!(c.key && onSort);
+              const active = sortable && sort?.key === c.key;
+              const SortIcon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+              return (
+                <th
+                  key={c.label}
+                  scope="col"
+                  aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  className={`px-4 py-3 font-medium ${i === 0 ? '' : 'text-right'}`}
+                >
+                  {sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => onSort(c.key)}
+                      className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors hover:text-brand-magenta ${active ? 'text-brand-magenta' : ''}`}
+                    >
+                      {c.label}
+                      <SortIcon size={10} className={active ? '' : 'opacity-40'} />
+                    </button>
+                  ) : c.label}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -847,6 +1233,82 @@ function DataTable({ headers, rows, footer }) {
   );
 }
 
+/* Lists the leads behind any number on the page */
+function LeadsDrawer({ title, subtitle, rows, onClose, onExport }) {
+  useLockBodyScroll();
+  useEscape(onClose);
+  const [q, setQ] = useState('');
+
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter((l) => [l.name, l.phone ?? l.mobile, l.email, l.assignedAgent, l._source, l.status].some((v) => String(v ?? '').toLowerCase().includes(s)));
+  }, [rows, q]);
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-brand-ink/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-brand-lilac bg-gradient-to-br from-white via-white to-brand-mist/40 shadow-[0_24px_60px_-20px_rgba(139,47,214,0.45)]">
+        <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-magenta to-brand-purple" />
+        <div className="flex items-center justify-between gap-3 border-b border-brand-lilac/70 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-[15px] font-bold leading-tight text-brand-ink">{title}</h2>
+            {subtitle && <p className="text-[11px] text-brand-ink/50">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-brand-ink/50 hover:bg-brand-lilac/50 hover:text-brand-magenta"><X size={16} /></button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-b border-brand-lilac/60 px-5 py-3">
+          <div className="relative min-w-[180px] flex-1">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand-ink/40" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search name, phone, email, agent or status"
+              className="w-full rounded-full border border-brand-lilac bg-white py-2 pl-9 pr-3 text-xs text-brand-ink placeholder:text-brand-ink/40 focus:border-brand-magenta/50 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => onExport(filtered)}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full border border-brand-lilac bg-white px-3.5 py-2 text-xs font-semibold text-brand-purple hover:border-brand-magenta/40 hover:text-brand-magenta disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download size={12} /> Export {filtered.length}
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-1.5 overflow-y-auto overscroll-contain p-4">
+          {filtered.length === 0 ? (
+            <EmptyState icon={Search} message="No leads match your search" compact />
+          ) : (
+            filtered.slice(0, DRAWER_LIMIT).map((l) => (
+              <div key={l.id} className="flex items-center gap-3 rounded-xl border border-brand-lilac/60 bg-white px-3 py-2">
+                <Avatar name={l.name} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-brand-ink">{l.name || 'Unnamed lead'}</p>
+                  <p className="truncate text-[11px] text-brand-ink/50">
+                    {(l.phone ?? l.mobile) || '—'} · {l._source} · {isAssigned(l) ? l.assignedAgent : 'Unassigned'}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ring-1 ${l._lost ? TONES.slate : l._won ? TONES.emerald : l._rank === 0 ? TONES.purple : TONES.amber}`}>{l.status}</span>
+                  <p className="mt-0.5 text-[10px] text-brand-ink/40">{stageLabelOf(l)}</p>
+                </div>
+              </div>
+            ))
+          )}
+          {filtered.length > DRAWER_LIMIT && (
+            <p className="pt-1 text-center text-[11px] text-brand-ink/50">
+              Showing the first {DRAWER_LIMIT} of {filtered.length}. Export to get the full list.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════════
    SMALL SHARED PIECES
    ═══════════════════════════════════════════════════════════════ */
@@ -866,7 +1328,7 @@ function Avatar({ name, size = 'md' }) {
 
 function MiniMetric({ label, value }) {
   return (
-    <div className="rounded-lg border border-brand-lilac/60 bg-white px-1.5 py-2">
+    <div className="rounded-lg border border-brand-lilac/60 bg-white px-1.5 py-2 text-center">
       <p className="font-display text-sm font-bold tabular-nums text-brand-ink">{value}</p>
       <p className="font-mono text-[9px] uppercase tracking-wide text-brand-ink/50">{label}</p>
     </div>
@@ -876,22 +1338,34 @@ function MiniMetric({ label, value }) {
 /* ═══════════════════════════════════════════════════════════════
    LEAF COMPONENTS (same as LMAssignment)
    ═══════════════════════════════════════════════════════════════ */
-const StatCard = memo(function StatCard({ icon: Icon, label, value, color = 'purple', suffix = '', decimals = false }) {
+const StatCard = memo(function StatCard({ icon: Icon, label, value, color = 'purple', suffix = '', decimals = false, delta = null, onClick }) {
   const t = STAT_THEMES[color] || STAT_THEMES.purple;
   const shown = decimals
     ? (value || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 })
     : (value || 0).toLocaleString('en-IN');
+  const Root = onClick ? 'button' : 'div';
   return (
-    <div className={`group relative flex flex-col items-start gap-2 overflow-hidden rounded-2xl border-2 bg-gradient-to-br from-white via-white to-brand-mist/40 p-4 shadow-[0_4px_16px_-8px_rgba(139,47,214,0.12)] transition-all duration-300 hover:-translate-y-1.5 animate-fade-slide-in ${t.border} ${t.glow}`}>
+    <Root
+      {...(onClick ? { type: 'button', onClick, 'aria-label': `View ${label}` } : {})}
+      className={`group relative flex flex-col items-start gap-2 overflow-hidden rounded-2xl border-2 bg-gradient-to-br from-white via-white to-brand-mist/40 p-4 text-left shadow-[0_4px_16px_-8px_rgba(139,47,214,0.12)] transition-all duration-300 hover:-translate-y-1.5 animate-fade-slide-in ${t.border} ${t.glow} ${onClick ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-magenta/30' : ''}`}
+    >
       <span className={`absolute inset-x-0 top-0 h-1.5 origin-left scale-x-0 bg-gradient-to-r ${t.bar} transition-transform duration-500 group-hover:scale-x-100`} />
       <span className={`flex h-9 w-9 items-center justify-center rounded-xl border ${t.border} ${t.bg} ${t.fg} shadow-sm transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6`}>
         <Icon size={16} />
       </span>
+      {delta && (
+        <span
+          title="Compared with the previous period"
+          className={`absolute right-3 top-3 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${delta.flat ? 'bg-slate-100 text-slate-500' : delta.good ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'}`}
+        >
+          {delta.text}
+        </span>
+      )}
       <div>
         <p className="font-display text-2xl font-bold leading-tight tabular-nums text-brand-ink">{shown}{suffix}</p>
         <p className="text-xs font-semibold text-brand-ink/75">{label}</p>
       </div>
-    </div>
+    </Root>
   );
 });
 
@@ -948,7 +1422,7 @@ const EmptyState = memo(function EmptyState({ icon: Icon = BarChart3, message, h
 
 const Toast = memo(function Toast({ message, type }) {
   return (
-    <div className="fixed bottom-6 left-1/2 z-[100] -translate-x-1/2">
+    <div className="fixed bottom-6 left-1/2 z-[100] -translate-x-1/2 print:hidden">
       <div className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold shadow-panel ${
         type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-emerald-200 bg-emerald-50 text-emerald-600'
       }`}>

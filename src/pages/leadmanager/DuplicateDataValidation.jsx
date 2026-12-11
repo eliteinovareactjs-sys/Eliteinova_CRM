@@ -1,12 +1,11 @@
 // src/pages/leadmanager/DuplicateDataValidation.jsx
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ShieldCheck, Search, X, Filter, Check, AlertCircle, CheckCircle2,
-  Copy, Ban, Merge, ArrowRightCircle, Phone, Mail, User, Hash,
-  Globe, Layers, Tag, ShieldAlert, Eye, Pencil, Trash2, Plus,
-  Settings2, ToggleLeft, ToggleRight, Building2, Users, Activity,
-  FileCheck2, FileWarning, ArrowRightLeft, ChevronRight, Info,
-  ListChecks, BadgeCheck, CircleAlert, Sparkles, Database,
+  ShieldCheck, Search, X, Check, AlertCircle, CheckCircle2,
+  Copy, Ban, Merge, Phone, Mail, User, Hash,
+  Globe, Layers, Tag, ShieldAlert, Trash2,
+  Settings2, ToggleLeft, ToggleRight, Building2,
+  ChevronRight, Info, ListChecks, BadgeCheck, CircleAlert, Database,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
@@ -83,72 +82,65 @@ function findDuplicateGroups(leads, matchConfig) {
   const enabled = MATCH_FIELDS.filter((f) => matchConfig[f.key]?.enabled);
   if (enabled.length === 0) return [];
 
-  const buckets = new Map(); // key -> list of leads
-
   const keyFor = (lead, field) => {
     if (field.key === 'phone') return digitsOnly(leadPhone(lead));
     if (field.key === 'email') return norm(leadEmail(lead));
     if (field.key === 'customerId') return norm(lead.customerId);
     if (field.key === 'externalId') return norm(lead.externalId);
-    if (field.key === 'nameCity') return `${norm(leadName(lead))}|${norm(lead.city)}`;
+    if (field.key === 'nameCity') {
+      const n = norm(lead.name);
+      const c = norm(lead.city);
+      return n && c ? `${n}|${c}` : '';
+    }
     return '';
   };
 
+  const buckets = new Map(); // "field:key" -> { field, leads }
   leads.forEach((lead) => {
     enabled.forEach((field) => {
       const key = keyFor(lead, field);
       if (!key) return;
       const bucketKey = `${field.key}:${key}`;
-      if (!buckets.has(bucketKey)) buckets.set(bucketKey, { field: field.key, key, leads: [] });
+      if (!buckets.has(bucketKey)) buckets.set(bucketKey, { field: field.key, leads: [] });
       buckets.get(bucketKey).leads.push(lead);
     });
   });
 
-  // Build unique groups — merge leads that are connected via ANY match
-  const groups = [];
-  const visited = new Set();
+  const dupBuckets = [...buckets.values()].filter((b) => b.leads.length > 1);
+  if (dupBuckets.length === 0) return [];
 
-  const bucketsList = [...buckets.values()].filter((b) => b.leads.length > 1);
+  // Union-find: connect every lead that shares any matching bucket
+  const parent = new Map(leads.map((l) => [l.id, l.id]));
+  const find = (start) => {
+    let id = start;
+    while (parent.get(id) !== id) {
+      parent.set(id, parent.get(parent.get(id)));
+      id = parent.get(id);
+    }
+    return id;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+  dupBuckets.forEach((b) => b.leads.forEach((l) => union(b.leads[0].id, l.id)));
 
-  const groupMap = new Map(); // leadId -> group index
-  bucketsList.forEach((b) => {
-    b.leads.forEach((lead) => {
-      if (!groupMap.has(lead.id)) {
-        const g = { id: `grp_${groups.length + 1}`, reason: b.field, leads: [], matchedOn: new Set() };
-        groups.push(g);
-        groupMap.set(lead.id, groups.length - 1);
-      }
-      const gIdx = groupMap.get(lead.id);
-      if (!groups[gIdx].leads.some((l) => l.id === lead.id)) groups[gIdx].leads.push(lead);
-      groups[gIdx].matchedOn.add(b.field);
-    });
+  const groupsByRoot = new Map();
+  dupBuckets.forEach((b) => {
+    const root = find(b.leads[0].id);
+    if (!groupsByRoot.has(root)) {
+      groupsByRoot.set(root, { reason: b.field, leadIds: new Set(), matchedOn: new Set() });
+    }
+    const g = groupsByRoot.get(root);
+    b.leads.forEach((l) => g.leadIds.add(l.id));
+    g.matchedOn.add(b.field);
   });
 
-  // Merge overlapping groups
-  let merged = true;
-  while (merged) {
-    merged = false;
-    for (let i = 0; i < groups.length; i += 1) {
-      for (let j = i + 1; j < groups.length; j += 1) {
-        const overlaps = groups[i].leads.some((l) => groups[j].leads.some((x) => x.id === l.id));
-        if (overlaps) {
-          groups[i].leads = [
-            ...groups[i].leads,
-            ...groups[j].leads.filter((l) => !groups[i].leads.some((x) => x.id === l.id)),
-          ];
-          groups[j].matchedOn.forEach((m) => groups[i].matchedOn.add(m));
-          groups.splice(j, 1);
-          merged = true;
-          break;
-        }
-      }
-      if (merged) break;
-    }
-  }
-
-  return groups.map((g, i) => ({
-    ...g,
+  return [...groupsByRoot.values()].map((g, i) => ({
     id: `grp_${i + 1}`,
+    reason: g.reason,
+    leads: leads.filter((l) => g.leadIds.has(l.id)), // keeps original order → first = suggested primary
     matchedOn: [...g.matchedOn],
   }));
 }
@@ -159,7 +151,7 @@ function validateLead(lead, validationConfig) {
   const reqs = validationConfig.required;
 
   if (reqs.enabled) {
-    if (!leadName(lead) || leadName(lead) === 'Unnamed lead') issues.push({ rule: 'required', msg: 'Missing name' });
+    if (!String(lead.name ?? '').trim()) issues.push({ rule: 'required', msg: 'Missing name' });
     if (!leadPhone(lead) && !leadEmail(lead)) issues.push({ rule: 'required', msg: 'Missing phone or email' });
   }
   if (validationConfig.phone.enabled && leadPhone(lead) && !isPhone(leadPhone(lead))) {
@@ -283,8 +275,7 @@ export default function DuplicateDataValidation() {
   const toggleRule = (key) => setValidationConfig((prev) => ({ ...prev, [key]: { ...prev[key], enabled: !prev[key].enabled } }));
 
   /* Merge action */
-  const mergeGroup = (groupId, primaryId) => {
-    const group = duplicateGroups.find((g) => g.id === groupId);
+  const mergeGroup = (group, primaryId) => {
     if (!group) return;
     const primary = group.leads.find((l) => l.id === primaryId);
     if (!primary) return;
@@ -420,7 +411,6 @@ export default function DuplicateDataValidation() {
                     group={group}
                     expanded={selectedGroupId === group.id}
                     onToggle={() => setSelectedGroupId(selectedGroupId === group.id ? null : group.id)}
-                    onReview={() => setReviewing({ group, primaryId: group.leads[0]?.id })}
                     onMerge={() => setReviewing({ group, primaryId: group.leads[0]?.id })}
                   />
                 ))}
@@ -551,7 +541,7 @@ export default function DuplicateDataValidation() {
             group={reviewing.group}
             initialPrimaryId={reviewing.primaryId}
             onClose={() => setReviewing(null)}
-            onMerge={(primaryId) => mergeGroup(reviewing.group.id, primaryId)}
+            onMerge={(primaryId) => mergeGroup(reviewing.group, primaryId)}
           />
         )}
 
@@ -680,11 +670,14 @@ function MergeReviewModal({ group, initialPrimaryId, onClose, onMerge }) {
   useLockBodyScroll();
   const [primaryId, setPrimaryId] = useState(initialPrimaryId || group.leads[0]?.id);
 
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
   const primary = group.leads.find((l) => l.id === primaryId);
 
